@@ -13,6 +13,9 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${esDev ? " 'unsafe-eval'" : ''}`,
     // En desarrollo, el overlay de Next inyecta estilos en línea; producción queda estricta.
     esDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    // Atributos style="" (anchos de barras y gráficas calculados en el servidor). React escapa su contenido;
+    // no habilita <style> ni scripts en línea.
+    "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
     "connect-src 'self'",

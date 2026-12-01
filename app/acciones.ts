@@ -1,0 +1,51 @@
+'use server';
+
+import { headers } from 'next/headers';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import * as esq from '@/lib/esquemas.ts';
+import type { Accion } from '@/lib/permisos.ts';
+import * as acad from '@/lib/servidor/academico.ts';
+import { ejecutar, type DepsAccion } from '@/lib/servidor/acciones-core.ts';
+import { crearLimitador } from '@/lib/servidor/api.ts';
+import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
+
+/**
+ * Acciones del servidor. Cada una pasa por ejecutar(): sesión, límite, permiso por acción y esquema Zod.
+ * El permiso por objeto (qué curso/materia/estudiante) lo revisa academico.ts y lo vuelve a exigir el RLS.
+ * Next.js además rechaza server actions cuyo Origin no coincide con el host (CSRF).
+ */
+const limite = crearLimitador(300, 60_000);
+const deps: DepsAccion = {
+  usuario: async () => usuarioDeHeaders(await headers()),
+  limite,
+  // Solo el nombre de la acción y el tipo de error: sin datos personales ni valores.
+  registrar: (accion, e) => console.error(`[accion:${accion}]`, e instanceof Error ? e.name : 'error'),
+};
+
+const correr = async <S extends z.ZodType, T>(accion: Accion, esquema: S, entrada: unknown, fn: Parameters<typeof ejecutar<S, T>>[4]) => {
+  const r = await ejecutar(deps, accion, esquema, entrada, fn);
+  if (r.ok) revalidatePath('/', 'layout');
+  return r;
+};
+
+/* Notas y actividades */
+export const accionGuardarNota = async (entrada: unknown) => correr('notas:editar', esq.NotaSchema, entrada, acad.guardarNota);
+export const accionCrearActividad = async (entrada: unknown) => correr('notas:editar', esq.ActividadSchema, entrada, acad.crearActividad);
+export const accionEditarActividad = async (entrada: unknown) => correr('notas:editar', esq.ActividadEdicionSchema, entrada, acad.editarActividad);
+export const accionBorrarActividad = async (entrada: unknown) =>
+  correr('notas:editar', esq.IdObjetoSchema, entrada, (u, d) => acad.borrarActividad(u, d.id));
+export const accionCrearObservacion = async (entrada: unknown) => correr('observaciones:crear', esq.ObservacionSchema, entrada, acad.crearObservacion);
+
+/* Configuración (solo directivo) */
+export const accionGuardarColegio = async (entrada: unknown) => correr('configuracion:editar', esq.ColegioSchema, entrada, acad.guardarColegio);
+export const accionGuardarPeriodos = async (entrada: unknown) => correr('configuracion:editar', esq.PeriodosSchema, entrada, acad.guardarPeriodos);
+export const accionCierrePeriodo = async (entrada: unknown) =>
+  correr('configuracion:editar', esq.CierrePeriodoSchema, entrada, (u, d) => acad.cambiarCierrePeriodo(u, d.id, d.cerrado));
+export const accionGuardarNiveles = async (entrada: unknown) => correr('configuracion:editar', esq.NivelesSchema, entrada, acad.guardarNiveles);
+export const accionCrearMateria = async (entrada: unknown) => correr('configuracion:editar', esq.MateriaSchema, entrada, acad.crearMateria);
+export const accionMateriaActiva = async (entrada: unknown) =>
+  correr('configuracion:editar', esq.MateriaActivaSchema, entrada, (u, d) => acad.cambiarMateriaActiva(u, d.id, d.activa));
+export const accionCrearCurso = async (entrada: unknown) => correr('configuracion:editar', esq.CursoSchema, entrada, acad.crearCurso);
+export const accionAsignar = async (entrada: unknown) => correr('configuracion:editar', esq.AsignacionSchema, entrada, acad.asignarDocente);
+export const accionQuitarAsignacion = async (entrada: unknown) => correr('configuracion:editar', esq.AsignacionSchema, entrada, acad.quitarAsignacion);

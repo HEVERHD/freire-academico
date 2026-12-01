@@ -8,34 +8,39 @@ Aplicación web para que el **Centro de Enseñanza Freire** maneje en un solo lu
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Directivo** (dirección / coordinación) | Ve y administra todo: estudiantes, cursos, docentes, acudientes y configuración del colegio. |
-| **Docente** | Ve solo los cursos que dicta y a sus estudiantes. Más adelante: registrar notas y observaciones. |
-| **Acudiente** (madre, padre o responsable) | Ve solo a los estudiantes a su cargo: notas, asistencia, observaciones y boletines. |
-| **Estudiante** | Se ve solo a sí mismo. |
+| **Directivo** (dirección / coordinación) | Resumen del colegio con alerta temprana, todas las planillas, boletines por curso y la configuración completa. |
+| **Docente** (profesor) | Sus cursos y materias, planilla de notas con actividades y pesos, observaciones de sus estudiantes. Solo ve y califica lo que tiene asignado. |
+| **Acudiente** (madre, padre o responsable del estudiante) | Notas, observaciones y boletines de **sus** estudiantes; si tiene varios hijos, ve a todos. |
+| **Estudiante** | Sus propias notas, observaciones y boletines. |
 
 No hay registro público: las cuentas las crea el colegio.
 
-## Estado actual
+## Funcionalidades
 
-**Hecho (base de seguridad):**
-- Inicio de sesión con correo y contraseña (Better Auth). Contraseñas con **Argon2id**, correo normalizado (minúsculas + dominio en Punycode), sesión en cookie **HttpOnly** guardada en la base, límite de 5 intentos por minuto, usuarios desactivables.
-- Cuatro roles y permisos en **dos capas**:
-  1. **Por acción** en la API (`lib/permisos.ts`): por ejemplo, solo un directivo crea estudiantes (los demás reciben 403).
-  2. **Por objeto**: el repositorio filtra por relación (docente ↔ curso, acudiente ↔ estudiante) y, debajo, **RLS forzado en PostgreSQL** repite la misma regla. Pedir un estudiante ajeno devuelve 404 (no revela que existe).
-- Modelo inicial: configuración del colegio, cursos, estudiantes (código `EST-2026-0001` generado por el servidor), acudientes y asignación docente–curso–materia.
-- API: `GET /api/yo`, `GET /api/estudiantes`, `GET /api/estudiantes/:id`, `POST /api/estudiantes`. Errores en formato RFC 9457 sin detalle interno.
-- Panel básico: ingreso, lista de estudiantes según el rol y salida.
-- Cabeceras de seguridad: CSP con nonce, HSTS, `noindex`.
+**Todo configurable** (pantalla *Configuración*, solo directivo):
+- Nombre, lema, año lectivo y prefijo del código de estudiante.
+- Escala de notas (por ejemplo 1.0–5.0 o 0–10), nota aprobatoria y decimales.
+- Periodos: cuántos son y cuánto pesa cada uno (deben sumar 100 %). Se pueden **cerrar**: el docente ya no puede cambiar esas notas.
+- Niveles de desempeño (por ejemplo Bajo / Básico / Alto / Superior) con sus rangos, validados para que cubran toda la escala sin huecos.
+- Materias, cursos y asignación docente → curso → materia.
 
-**Pendiente (depende de lo que confirme el colegio):**
-- Escala de notas, periodos y cómo se calcula la nota final.
-- Registro de notas por docente y cálculo de promedios.
-- Boletines en PDF con un clic.
-- Asistencia y observaciones.
-- Notificaciones a acudientes.
-- Panel de coordinación con alertas de estudiantes en riesgo.
-- Gestión de usuarios desde el panel (hoy se crean con la semilla).
-- Ingreso de estudiantes con su código, además del correo.
+**Notas:** cada docente crea actividades con su peso dentro del periodo (taller 30 %, evaluación 40 %…). La planilla guarda cada nota al salir de la casilla, calcula el promedio en vivo y muestra el desempeño. Si los pesos no suman 100 %, se calcula el acumulado con lo registrado.
+
+**Cálculo** (`lib/calculos.ts`, funciones puras con pruebas):
+- Nota del periodo = promedio ponderado de sus actividades.
+- Nota final = promedio ponderado de los periodos con nota (acumulado).
+- Desempeño = nivel en el que cae la nota ya redondeada.
+
+**Boletines:** por estudiante o por curso completo, uno por hoja A4, con logo, notas por periodo, acumulado, desempeño, escala, observaciones visibles y firmas. «Imprimir / Guardar PDF» usa el navegador; no requiere servicios externos.
+
+**Inicio según el rol:**
+- Directivo: métricas, promedio por curso, distribución por desempeño y **alerta temprana**, con las materias por debajo de la nota aprobatoria.
+- Docente: tarjetas de cada curso y materia con promedio, actividades y estudiantes en riesgo.
+- Acudiente y estudiante: notas por materia, acumulado y observaciones.
+
+**Observaciones** (felicitación, seguimiento, compromiso): las escribe el docente o el directivo, y pueden ser visibles para el acudiente o solo internas.
+
+**Pendiente:** asistencia, notificaciones a acudientes, gestión de usuarios desde la app (hoy se crean con la semilla), ingreso de estudiantes con su código y exportar a Excel.
 
 ## Identidad visual
 
@@ -103,12 +108,15 @@ Abre http://localhost:5260 e ingresa con un usuario de prueba. La contraseña de
 
 | Usuario | Rol | Qué debería ver |
 |---|---|---|
-| `directivo@freire.test` | Directivo | Los 4 estudiantes |
-| `docente1@freire.test` | Docente (Matemáticas 6° A) | Valentina y Brayan |
-| `docente2@freire.test` | Docente (Español 7° B) | Camila y Daniel |
-| `acudiente1@freire.test` | Acudiente | Solo Valentina |
-| `acudiente2@freire.test` | Acudiente | Solo Camila |
-| `estudiante1@freire.test` | Estudiante | Solo Valentina (ella misma) |
+| `directivo@freire.test` | Directivo | Todo: 3 cursos, 24 estudiantes, configuración |
+| `docente1@freire.test` | Docente: Matemáticas y Ciencias Naturales en 4° y 5° | Sus 4 planillas |
+| `docente2@freire.test` | Docente: Lengua, Sociales e Inglés en 4° y 5° | Sus 6 planillas |
+| `docente3@freire.test` | Docente titular de 3° y Artística | Sus 8 planillas |
+| `acudiente1@freire.test` | Acudiente (madre de Valentina y Samuel) | Sus 2 hijos |
+| `acudiente2@freire.test` | Acudiente (padre de Camila) | Solo Camila |
+| `estudiante1@freire.test` | Estudiante (Valentina, 5° A) | Solo ella misma |
+
+La semilla deja los periodos 1 y 2 cerrados, el 3 en curso con 2 de 3 actividades calificadas y el 4 vacío. Algunos estudiantes quedan por debajo de 3.0 para que se vea la alerta temprana. `npm run db:semilla` **borra y recrea** todos los datos locales; solo corre contra `localhost`.
 
 Todos los datos son **ficticios**. Nunca se usan datos reales de estudiantes en pruebas.
 
@@ -120,12 +128,27 @@ npm test
 
 - `tests/api.test.ts`: API sin base de datos: 401, 403 por rol, 404 por objeto ajeno, 400 por validación, CSRF, 415 y 429.
 - `tests/permisos.test.ts`: matriz de roles, filtros por relación, Punycode y Argon2id.
-- `tests/rls.integracion.test.ts`: **aislamiento RLS contra Postgres real** (`freire_test`) con el mismo rol que la app. Cubre dos familias, dos docentes, un estudiante, un usuario desactivado, escrituras prohibidas y DDL bloqueado. Necesita `npm run db:local` corriendo; si no hay base, se omite.
+- `tests/calculos.test.ts`: redondeo, promedios ponderados, nota final, niveles y validaciones de configuración.
+- `tests/acciones.test.ts`: acciones del servidor (401 / 429 / 403 / 400, errores internos ocultos) y armado de calificaciones.
+- `tests/rls.integracion.test.ts`: **aislamiento RLS contra Postgres real** (`freire_test`) con el mismo rol que la app. Cubre:
+  - qué ve cada rol;
+  - que el docente no califique materias ajenas, periodos cerrados ni estudiantes de otro curso;
+  - notas fuera de escala rechazadas por la base;
+  - observaciones internas ocultas al acudiente;
+  - que nadie firme a nombre de otro;
+  - DDL bloqueado.
+
+  Necesita `npm run db:local` corriendo; si no hay base, se omite.
 
 ## Estructura
 
 ```
-app/                    páginas (ingresar, panel) y rutas de API
+app/(app)/              pantallas con sesión: panel, notas, estudiantes, boletines, configuración
+app/boletin/            boletines para imprimir (estudiante y curso completo)
+app/acciones.ts         server actions (sesión → permiso → Zod → lógica)
+lib/calculos.ts         cálculo de notas (puro)
+lib/resumen.ts          calificaciones por materia y periodo (puro)
+lib/servidor/academico.ts  lógica académica sobre la base (RLS + filtro por relación)
 lib/permisos.ts         roles y matriz de permisos por acción
 lib/correo.ts           normalización de correos (Punycode)
 lib/esquemas.ts         validación con Zod

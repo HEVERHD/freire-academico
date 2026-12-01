@@ -66,3 +66,21 @@
 body {
   @apply bg-carbon-50 text-carbon-900 antialiased;
 }
+
+/* Boletines: A4, colores tal cual, un boletín por hoja. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .salto-pagina {
+    break-after: page;
+  }
+  .salto-pagina:last-child {
+    break-after: auto;
+  }
+}

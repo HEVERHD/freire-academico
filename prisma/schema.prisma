@@ -41,6 +41,7 @@ model User {
   estudiante     Estudiante?
   acudidos       AcudienteEstudiante[]
   asignaciones   DocenteCurso[]
+  observaciones  Observacion[]
 
   @@map("user")
 }
@@ -93,17 +94,20 @@ model Verification {
   @@map("verification")
 }
 
-/* ---------- Colegio ---------- */
+/* ---------- Colegio (todo configurable por el directivo) ---------- */
 
 /// Una sola fila (id = 1). Lo que cambiaría si otro colegio usara una copia de la app.
 model Configuracion {
   id              Int      @id @default(1)
   nombreColegio   String
+  lema            String?
+  anioLectivo     Int
   /// Escala de notas, p. ej. 1.0 – 5.0
-  notaMinima      Decimal  @db.Decimal(4, 2)
-  notaMaxima      Decimal  @db.Decimal(4, 2)
-  notaAprobatoria Decimal  @db.Decimal(4, 2)
-  periodos        Int
+  notaMinima      Decimal  @db.Decimal(5, 2)
+  notaMaxima      Decimal  @db.Decimal(5, 2)
+  notaAprobatoria Decimal  @db.Decimal(5, 2)
+  /// Decimales con que se muestran y redondean las notas (0–2)
+  decimales       Int      @default(1)
   /// Prefijo del código de estudiante: EST-2026-0001
   prefijoCodigo   String   @default("EST")
   updatedAt       DateTime @updatedAt
@@ -111,34 +115,72 @@ model Configuracion {
   @@map("configuracion")
 }
 
+/// Periodos académicos y su peso en la nota final (los pesos suman 100).
+model Periodo {
+  id          String      @id @default(uuid()) @db.Uuid
+  numero      Int         @unique
+  nombre      String
+  peso        Decimal     @db.Decimal(5, 2)
+  /// Cerrado: los docentes ya no pueden cambiar notas de este periodo.
+  cerrado     Boolean     @default(false)
+  actividades Actividad[]
+
+  @@map("periodo")
+}
+
+/// Niveles de desempeño (p. ej. Bajo / Básico / Alto / Superior) con sus rangos.
+model NivelDesempeno {
+  id     String  @id @default(uuid()) @db.Uuid
+  nombre String  @unique
+  desde  Decimal @db.Decimal(5, 2)
+  hasta  Decimal @db.Decimal(5, 2)
+  orden  Int
+
+  @@map("nivel_desempeno")
+}
+
+model Materia {
+  id           String         @id @default(uuid()) @db.Uuid
+  nombre       String         @unique
+  area         String?
+  activa       Boolean        @default(true)
+  asignaciones DocenteCurso[]
+  actividades  Actividad[]
+
+  @@map("materia")
+}
+
 model Curso {
   id          String         @id @default(uuid()) @db.Uuid
-  /// "6° A"
+  /// "5° A"
   nombre      String
   grado       Int
   anio        Int
   estudiantes Estudiante[]
   docentes    DocenteCurso[]
+  actividades Actividad[]
 
   @@unique([nombre, anio])
   @@map("curso")
 }
 
 model Estudiante {
-  id         String                @id @default(uuid()) @db.Uuid
+  id            String                @id @default(uuid()) @db.Uuid
   /// Código único generado por el servidor (secuencia), nunca por el cliente.
-  codigo     String                @unique
-  nombres    String
-  apellidos  String
-  activo     Boolean               @default(true)
-  cursoId    String?               @db.Uuid
-  curso      Curso?                @relation(fields: [cursoId], references: [id], onDelete: SetNull)
+  codigo        String                @unique
+  nombres       String
+  apellidos     String
+  activo        Boolean               @default(true)
+  cursoId       String?               @db.Uuid
+  curso         Curso?                @relation(fields: [cursoId], references: [id], onDelete: SetNull)
   /// Cuenta del propio estudiante (opcional).
-  usuarioId  String?               @unique
-  usuario    User?                 @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
-  acudientes AcudienteEstudiante[]
-  createdAt  DateTime              @default(now())
-  updatedAt  DateTime              @updatedAt
+  usuarioId     String?               @unique
+  usuario       User?                 @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  acudientes    AcudienteEstudiante[]
+  notas         Nota[]
+  observaciones Observacion[]
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
 
   @@index([cursoId])
   @@map("estudiante")
@@ -160,12 +202,69 @@ model AcudienteEstudiante {
 /// Qué materia dicta cada docente en cada curso.
 model DocenteCurso {
   docenteId String
-  docente   User   @relation(fields: [docenteId], references: [id], onDelete: Cascade)
-  cursoId   String @db.Uuid
-  curso     Curso  @relation(fields: [cursoId], references: [id], onDelete: Cascade)
-  materia   String
+  docente   User    @relation(fields: [docenteId], references: [id], onDelete: Cascade)
+  cursoId   String  @db.Uuid
+  curso     Curso   @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  materiaId String  @db.Uuid
+  materia   Materia @relation(fields: [materiaId], references: [id], onDelete: Cascade)
 
-  @@id([docenteId, cursoId, materia])
-  @@index([cursoId])
+  @@id([docenteId, cursoId, materiaId])
+  @@index([cursoId, materiaId])
   @@map("docente_curso")
+}
+
+/* ---------- Evaluación ---------- */
+
+/// Actividad evaluable (taller, examen, exposición…) con su peso dentro del periodo.
+model Actividad {
+  id        String   @id @default(uuid()) @db.Uuid
+  cursoId   String   @db.Uuid
+  curso     Curso    @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  materiaId String   @db.Uuid
+  materia   Materia  @relation(fields: [materiaId], references: [id], onDelete: Cascade)
+  periodoId String   @db.Uuid
+  periodo   Periodo  @relation(fields: [periodoId], references: [id], onDelete: Cascade)
+  nombre    String
+  /// Peso relativo dentro del periodo (%). Si no suman 100, se normaliza.
+  peso      Decimal  @db.Decimal(5, 2)
+  fecha     DateTime @db.Date
+  notas     Nota[]
+  createdAt DateTime @default(now())
+
+  @@index([cursoId, materiaId, periodoId])
+  @@map("actividad")
+}
+
+model Nota {
+  actividadId  String     @db.Uuid
+  actividad    Actividad  @relation(fields: [actividadId], references: [id], onDelete: Cascade)
+  estudianteId String     @db.Uuid
+  estudiante   Estudiante @relation(fields: [estudianteId], references: [id], onDelete: Cascade)
+  valor        Decimal    @db.Decimal(5, 2)
+  updatedAt    DateTime   @updatedAt
+
+  @@id([actividadId, estudianteId])
+  @@index([estudianteId])
+  @@map("nota")
+}
+
+enum TipoObservacion {
+  FELICITACION
+  SEGUIMIENTO
+  COMPROMISO
+}
+
+model Observacion {
+  id               String          @id @default(uuid()) @db.Uuid
+  estudianteId     String          @db.Uuid
+  estudiante       Estudiante      @relation(fields: [estudianteId], references: [id], onDelete: Cascade)
+  autorId          String
+  autor            User            @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  tipo             TipoObservacion
+  texto            String
+  visibleAcudiente Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+
+  @@index([estudianteId])
+  @@map("observacion")
 }
