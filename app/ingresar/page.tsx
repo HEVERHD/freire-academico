@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
@@ -60,14 +62,40 @@ const CONFIANZA: { icono: keyof typeof ICONOS; titulo: string; texto: string }[]
   { icono: 'comunicados', titulo: 'Comunicación directa', texto: 'Avisos del colegio en el mismo lugar que las notas.' },
 ];
 
+/**
+ * Fotos del colegio: SOLO si existen localmente en public/fotos (esa carpeta está fuera de git por ser
+ * fotos de menores). Cada foto tiene dos tamaños: nombre-800.jpg y nombre-1600.jpg, sin metadatos.
+ * Si no hay fotos (p. ej. en un despliegue desde el repositorio), la landing usa el diseño sin fotos.
+ */
+function fotosLocales(): string[] {
+  try {
+    return fs
+      .readdirSync(path.join(process.cwd(), 'public', 'fotos'))
+      .filter((f) => /^[a-z0-9-]+-1600\.jpg$/.test(f))
+      .map((f) => f.replace(/-1600\.jpg$/, ''))
+      .sort();
+  } catch {
+    return [];
+  }
+}
+const srcFoto = (base: string) => ({ src: `/fotos/${base}-1600.jpg`, srcSet: `/fotos/${base}-800.jpg 800w, /fotos/${base}-1600.jpg 1600w` });
+
 export default async function Ingresar() {
   if (await usuarioDeHeaders(await headers())) redirect('/panel');
   const demo = modoDemo();
+  const fotos = fotosLocales();
+  const portada = fotos[0];
 
   return (
     <main className="overflow-x-hidden">
       {/* ═════════════ Portada con ingreso ═════════════ */}
       <section className="relative isolate bg-gradient-to-br from-marca-600 via-marca-700 to-marca-900 text-white">
+        {portada ? (
+          <>
+            <img {...srcFoto(portada)} sizes="100vw" alt="" className="absolute inset-0 -z-10 h-full w-full object-cover object-[50%_30%]" />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-br from-marca-700/90 via-marca-800/72 to-carbon-950/80" />
+          </>
+        ) : null}
         <div aria-hidden className="absolute inset-0 -z-10 opacity-[0.12] [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:22px_22px]" />
         <div aria-hidden className="absolute -top-24 -right-24 -z-10 h-80 w-80 rounded-full bg-dorado-300/30 blur-3xl" />
         <div aria-hidden className="absolute -bottom-32 -left-20 -z-10 h-96 w-96 rounded-full bg-marca-400/30 blur-3xl" />
@@ -179,6 +207,45 @@ export default async function Ingresar() {
           ))}
         </div>
       </section>
+
+      {/* ═════════════ Nuestra comunidad (solo con fotos locales) ═════════════ */}
+      {fotos.length ? (
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:pb-20">
+          <div className="grid items-center gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <p className="text-sm font-semibold tracking-[0.2em] text-marca-700 uppercase">Nuestra comunidad</p>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-carbon-950 sm:text-4xl">Aprender juntos, todos los días.</h2>
+              <p className="mt-4 text-carbon-600">
+                Detrás de cada nota hay estudiantes, familias y docentes. La plataforma existe para darles más tiempo para lo importante: aprender y acompañarse.
+              </p>
+              <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-carbon-800 ring-1 ring-carbon-200">
+                <span className="h-2 w-2 rounded-full bg-marca-600" /> «Enseñamos con pedagogía, calidad y profesionalismo»
+              </p>
+            </div>
+            <div className={`-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:overflow-visible sm:px-0 sm:pb-0 ${fotos.length > 1 ? 'sm:grid-cols-3 sm:grid-rows-2' : ''}`}>
+              {fotos.slice(0, 5).map((f, i) => (
+                <figure
+                  key={f}
+                  className={`group relative w-[85%] shrink-0 snap-center overflow-hidden rounded-3xl shadow-xl ring-1 ring-black/5 sm:w-auto ${
+                    i === 0 && fotos.length > 1 ? 'sm:col-span-2 sm:row-span-2' : ''
+                  }`}
+                >
+                  <img
+                    {...srcFoto(f)}
+                    sizes="(min-width: 1024px) 40vw, 85vw"
+                    alt="Estudiantes del Centro de Enseñanza Freire"
+                    loading="lazy"
+                    className="aspect-[4/5] h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-carbon-950/80 to-transparent p-4 pt-12 text-sm font-semibold text-white">
+                    {i === 0 ? 'Centro de Enseñanza Freire' : 'Vida escolar'}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* ═════════════ Para cada quien ═════════════ */}
       <section className="bg-carbon-950 py-16 text-white sm:py-20">

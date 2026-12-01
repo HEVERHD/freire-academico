@@ -9,3 +9,7 @@ lib/generated/
 tests/
 *.tsbuildinfo
 npm-debug.log*
+
+# Fotos reales de estudiantes: nunca dentro de la imagen
+fotos-originales/
+public/fotos/

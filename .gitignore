@@ -10,3 +10,7 @@ npm-debug.log*
 lib/generated/
 # Base de datos local (embedded-postgres)
 .pgdata/
+
+# Fotos reales de estudiantes (menores): NUNCA al repositorio. Solo locales.
+fotos-originales/
+public/fotos/
