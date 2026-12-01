@@ -63,9 +63,9 @@ const CONFIANZA: { icono: keyof typeof ICONOS; titulo: string; texto: string }[]
 ];
 
 /**
- * Fotos del colegio: SOLO si existen localmente en public/fotos (esa carpeta está fuera de git por ser
- * fotos de menores). Cada foto tiene dos tamaños: nombre-800.jpg y nombre-1600.jpg, sin metadatos.
- * Si no hay fotos (p. ej. en un despliegue desde el repositorio), la landing usa el diseño sin fotos.
+ * Fotos del colegio en public/fotos (con autorización; el repositorio es PRIVADO). Cada foto en dos tamaños:
+ * nombre-800.jpg y nombre-1600.jpg, sin metadatos (los originales quedan en fotos-originales/, fuera de git).
+ * Si no hay fotos, la landing usa el diseño sin fotos.
  */
 function fotosLocales(): string[] {
   try {

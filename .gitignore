@@ -11,6 +11,5 @@ lib/generated/
 # Base de datos local (embedded-postgres)
 .pgdata/
 
-# Fotos reales de estudiantes (menores): NUNCA al repositorio. Solo locales.
+# Fotos originales (con metadatos): solo locales. Las optimizadas de public/fotos van al repo PRIVADO.
 fotos-originales/
-public/fotos/
