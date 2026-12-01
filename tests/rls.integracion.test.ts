@@ -103,6 +103,8 @@ before(async () => {
 
 after(async () => {
   if (omitir) return;
+  // Los pagos no se borran (registro financiero): en la base de pruebas se vacían con TRUNCATE (solo el dueño).
+  await dueno.$executeRawUnsafe('TRUNCATE "pago"');
   await comoDueno(U.dir, async (tx) => {
     await tx.estudiante.deleteMany({ where: { id: { in: Object.values(E) } } });
     await tx.curso.deleteMany({ where: { id: { in: Object.values(C) } } }); // cascada: actividades, notas, asignaciones
@@ -238,6 +240,93 @@ test('asistencia: acudiente y estudiante no la modifican; no se registran fechas
   const futuro = new Date(hoy);
   futuro.setUTCDate(futuro.getUTCDate() + 10);
   await assert.rejects(como(U.dir, (tx) => tx.asistencia.create({ data: { estudianteId: E.b, fecha: futuro, estado: 'PRESENTE' } })));
+});
+
+/* ---------- Acudientes, comunicados y notificaciones ---------- */
+
+test('el docente ve los acudientes solo de sus estudiantes', { skip: omitir }, async () => {
+  const ve = async (u: string) => (await como(u, (tx) => tx.acudienteEstudiante.findMany({ where: { estudianteId: { in: Object.values(E) } }, select: { estudianteId: true } }))).map((v) => v.estudianteId).sort();
+  assert.deepEqual(await ve(U.doc1), [E.a]); // E.c es de C7, donde doc1 no dicta
+  assert.deepEqual(await ve(U.doc2), [E.a, E.c].sort());
+  assert.deepEqual(await ve(U.acu1), [E.a]);
+  assert.deepEqual(await ve(U.est1), []);
+});
+
+test('comunicados: cada quien ve los del colegio, los de sus cursos y los propios', { skip: omitir }, async () => {
+  const colegio = await como(U.dir, (tx) => tx.comunicado.create({ data: { titulo: 'Colegio', cuerpo: 'x', alcance: 'COLEGIO', autorId: U.dir } }));
+  const c6 = await como(U.doc1, (tx) => tx.comunicado.create({ data: { titulo: 'C6', cuerpo: 'x', alcance: 'CURSO', cursoId: C.c6, autorId: U.doc1 } }));
+  const ids = [colegio.id, c6.id];
+  const ve = async (u: string) => (await como(u, (tx) => tx.comunicado.findMany({ where: { id: { in: ids } }, select: { id: true } }))).map((c) => c.id).sort();
+  assert.deepEqual(await ve(U.acu1), ids.slice().sort()); // E.a está en C6
+  assert.deepEqual(await ve(U.acu2), [colegio.id]); // E.c está en C7
+  assert.deepEqual(await ve(U.est1), ids.slice().sort());
+  assert.deepEqual(await ve(U.inactivo), []);
+
+  // Lecturas: cada quien confirma la suya; solo de comunicados visibles; el autor ve quién leyó.
+  await como(U.acu1, (tx) => tx.comunicadoLectura.create({ data: { comunicadoId: c6.id, usuarioId: U.acu1 } }));
+  await assert.rejects(como(U.acu2, (tx) => tx.comunicadoLectura.create({ data: { comunicadoId: c6.id, usuarioId: U.acu2 } })));
+  await assert.rejects(como(U.acu1, (tx) => tx.comunicadoLectura.create({ data: { comunicadoId: colegio.id, usuarioId: U.acu2 } })));
+  const lecturasAutor = await como(U.doc1, (tx) => tx.comunicadoLectura.count({ where: { comunicadoId: c6.id } }));
+  assert.equal(lecturasAutor, 1);
+  const lecturasAjeno = await como(U.acu2, (tx) => tx.comunicadoLectura.count({ where: { comunicadoId: c6.id } }));
+  assert.equal(lecturasAjeno, 0);
+  await como(U.dir, (tx) => tx.comunicado.deleteMany({ where: { id: { in: ids } } }));
+});
+
+test('comunicados: el docente solo publica a sus cursos, a su nombre; las familias no publican', { skip: omitir }, async () => {
+  await assert.rejects(como(U.doc1, (tx) => tx.comunicado.create({ data: { titulo: 'X', cuerpo: 'x', alcance: 'CURSO', cursoId: C.c7, autorId: U.doc1 } })));
+  await assert.rejects(como(U.doc1, (tx) => tx.comunicado.create({ data: { titulo: 'X', cuerpo: 'x', alcance: 'COLEGIO', autorId: U.doc1 } })));
+  await assert.rejects(como(U.doc1, (tx) => tx.comunicado.create({ data: { titulo: 'X', cuerpo: 'x', alcance: 'CURSO', cursoId: C.c6, autorId: U.doc2 } })));
+  await assert.rejects(como(U.acu1, (tx) => tx.comunicado.create({ data: { titulo: 'X', cuerpo: 'x', alcance: 'COLEGIO', autorId: U.acu1 } })));
+});
+
+test('notificaciones: cada quien ve y marca solo las suyas; enlaces solo internos', { skip: omitir }, async () => {
+  await como(U.doc1, (tx) => tx.notificacion.createMany({ data: [
+    { usuarioId: U.acu1, tipo: 'NOTA', titulo: 'Nota baja', cuerpo: 'x', enlace: '/panel' },
+    { usuarioId: U.acu2, tipo: 'NOTA', titulo: 'Otra', cuerpo: 'x' },
+  ] }));
+  assert.equal(await como(U.acu1, (tx) => tx.notificacion.count({ where: { usuarioId: { in: [U.acu1, U.acu2] } } })), 1);
+  assert.equal(await como(U.doc1, (tx) => tx.notificacion.count({ where: { usuarioId: { in: [U.acu1, U.acu2] } } })), 0);
+  assert.equal((await como(U.acu1, (tx) => tx.notificacion.updateMany({ where: { usuarioId: U.acu2 }, data: { leida: true } }))).count, 0);
+  assert.equal((await como(U.acu1, (tx) => tx.notificacion.updateMany({ where: { usuarioId: U.acu1 }, data: { leida: true } }))).count, 1);
+  // Familias no crean notificaciones, y nadie puede poner enlaces externos
+  await assert.rejects(como(U.acu1, (tx) => tx.notificacion.create({ data: { usuarioId: U.acu2, tipo: 'NOTA', titulo: 'x', cuerpo: 'x' } })));
+  await assert.rejects(como(U.dir, (tx) => tx.notificacion.create({ data: { usuarioId: U.acu1, tipo: 'NOTA', titulo: 'x', cuerpo: 'x', enlace: 'https://malo.example' } })));
+  await assert.rejects(como(U.dir, (tx) => tx.notificacion.create({ data: { usuarioId: U.acu1, tipo: 'NOTA', titulo: 'x', cuerpo: 'x', enlace: '//malo.example' } })));
+  await dueno.notificacion.deleteMany({ where: { usuarioId: { in: [U.acu1, U.acu2] } } });
+});
+
+/* ---------- Pagos ---------- */
+
+test('pagos: solo el directivo y el acudiente del estudiante ven cobros y pagos', { skip: omitir }, async () => {
+  const fecha = new Date('2026-03-05');
+  const [ca, cc] = await como(U.dir, async (tx) => [
+    await tx.cobro.create({ data: { estudianteId: E.a, concepto: 'MENSUALIDAD', anio: 2026, mes: 3, descripcion: 'Marzo', valorBase: 280000, fechaLimite: fecha } }),
+    await tx.cobro.create({ data: { estudianteId: E.c, concepto: 'MENSUALIDAD', anio: 2026, mes: 3, descripcion: 'Marzo', valorBase: 280000, fechaLimite: fecha } }),
+  ]);
+  await como(U.dir, (tx) => tx.pago.create({ data: { cobroId: ca.id, fecha, valor: 280000, totalDelDia: 280000, medio: 'EFECTIVO', registradoPor: U.dir } }));
+  const cobros = async (u: string) => (await como(u, (tx) => tx.cobro.findMany({ where: { id: { in: [ca.id, cc.id] } }, select: { estudianteId: true } }))).map((c) => c.estudianteId).sort();
+  assert.deepEqual(await cobros(U.dir), [E.a, E.c].sort());
+  assert.deepEqual(await cobros(U.acu1), [E.a]);
+  assert.deepEqual(await cobros(U.acu2), [E.c]);
+  assert.deepEqual(await cobros(U.doc2), []); // los docentes no ven pagos, ni de sus propios cursos
+  assert.deepEqual(await cobros(U.est1), []); // la cuenta del estudiante tampoco
+  assert.equal(await como(U.acu1, (tx) => tx.pago.count({ where: { cobroId: { in: [ca.id, cc.id] } } })), 1);
+  assert.equal(await como(U.acu2, (tx) => tx.pago.count({ where: { cobroId: { in: [ca.id, cc.id] } } })), 0);
+  assert.equal(await como(U.doc1, (tx) => tx.pago.count({ where: { cobroId: { in: [ca.id, cc.id] } } })), 0);
+});
+
+test('pagos: solo el directivo registra, a su nombre y por valores positivos', { skip: omitir }, async () => {
+  const c = await como(U.dir, (tx) => tx.cobro.create({ data: { estudianteId: E.b, concepto: 'MENSUALIDAD', anio: 2026, mes: 4, descripcion: 'Abril', valorBase: 280000, fechaLimite: new Date('2026-04-05') } }));
+  const pago = (registradoPor: string, valor = 100000) => ({ cobroId: c.id, fecha: new Date('2026-04-03'), valor, totalDelDia: 280000, medio: 'EFECTIVO' as const, registradoPor });
+  for (const u of [U.acu1, U.doc1, U.est1]) {
+    await assert.rejects(como(u, (tx) => tx.pago.create({ data: pago(u) })), u);
+    assert.equal((await como(u, (tx) => tx.cobro.updateMany({ where: { id: c.id }, data: { valorBase: 1 } }))).count, 0, u);
+  }
+  await assert.rejects(como(U.doc1, (tx) => tx.cobro.create({ data: { estudianteId: E.a, concepto: 'MENSUALIDAD', anio: 2026, mes: 5, descripcion: 'x', valorBase: 1, fechaLimite: new Date() } })));
+  await assert.rejects(como(U.dir, (tx) => tx.pago.create({ data: pago(U.acu1) })), 'a nombre de otro');
+  await assert.rejects(como(U.dir, (tx) => tx.pago.create({ data: pago(U.dir, 0) })), 'valor 0');
+  await como(U.dir, (tx) => tx.pago.create({ data: pago(U.dir) }));
 });
 
 /* ---------- Catálogos y rol de la app ---------- */

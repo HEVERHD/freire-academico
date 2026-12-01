@@ -27,6 +27,7 @@ import { resumir, type Calificaciones } from '../resumen.ts';
 import { ErrorUsuario } from './acciones-core.ts';
 import { asistenciaColegioTx, asistenciaDeTx } from './asistencia.ts';
 import { conUsuario, type Tx } from './db.ts';
+import { avisar, familiasDe } from './notificaciones.ts';
 import { filtroVisibles } from './repositorio.ts';
 
 /**
@@ -368,7 +369,21 @@ export const guardarNota = (u: Usuario, d: z.infer<typeof NotaSchema>) =>
     }
     const error = validarNota(d.valor, cfg.escala);
     if (error) throw new ErrorUsuario(error);
+    const previa = await tx.nota.findUnique({ where: clave, select: { valor: true } });
     await tx.nota.upsert({ where: clave, create: { actividadId: a.id, estudianteId: e.id, valor: d.valor }, update: { valor: d.valor } });
+    // Aviso a la familia solo cuando la nota queda por debajo de la aprobatoria y cambió.
+    const baja = redondear(d.valor, cfg.escala.decimales) < cfg.escala.aprobatoria;
+    if (baja && (previa === null || num(previa.valor) !== d.valor)) {
+      const info = await tx.actividad.findUnique({ where: { id: a.id }, select: { nombre: true, materia: { select: { nombre: true } } } });
+      const est = await tx.estudiante.findUnique({ where: { id: e.id }, select: { nombres: true } });
+      const familias = await familiasDe(tx, [e.id]);
+      await avisar(tx, familias.get(e.id) ?? [], {
+        tipo: 'NOTA',
+        titulo: `${est?.nombres ?? 'Tu estudiante'} necesita refuerzo en ${info?.materia.nombre ?? 'una materia'}`,
+        cuerpo: `${info?.nombre ?? 'Actividad'}: ${d.valor.toFixed(cfg.escala.decimales)} (aprueba con ${cfg.escala.aprobatoria.toFixed(cfg.escala.decimales)}).`,
+        enlace: `/estudiantes/${e.id}`,
+      });
+    }
     return { valor: d.valor };
   });
 
@@ -403,10 +418,21 @@ export const crearObservacion = (u: Usuario, d: z.infer<typeof ObservacionSchema
   conUsuario(u.id, async (tx) => {
     const e = await tx.estudiante.findFirst({ where: { id: d.estudianteId, ...filtroVisibles(u) }, select: { id: true } });
     if (!e) throw new ErrorUsuario('Estudiante no encontrado.', 404);
-    return tx.observacion.create({
+    const o = await tx.observacion.create({
       data: { estudianteId: e.id, autorId: u.id, tipo: d.tipo, texto: d.texto, visibleAcudiente: d.visibleAcudiente },
       select: { id: true },
     });
+    if (d.visibleAcudiente) {
+      const est = await tx.estudiante.findUnique({ where: { id: e.id }, select: { nombres: true } });
+      const tipo = { FELICITACION: 'Felicitación', SEGUIMIENTO: 'Seguimiento', COMPROMISO: 'Compromiso' }[d.tipo];
+      await avisar(tx, (await familiasDe(tx, [e.id])).get(e.id) ?? [], {
+        tipo: 'OBSERVACION',
+        titulo: `${tipo} para ${est?.nombres ?? 'tu estudiante'}`,
+        cuerpo: d.texto,
+        enlace: `/estudiantes/${e.id}`,
+      });
+    }
+    return o;
   });
 
 /* ═════════════ Administración (solo directivo; lo exige la acción y el RLS) ═════════════ */
@@ -467,8 +493,20 @@ export const guardarPeriodos = (u: Usuario, d: z.infer<typeof PeriodosSchema>) =
 
 export const cambiarCierrePeriodo = (u: Usuario, id: string, cerrado: boolean) =>
   conUsuario(u.id, async (tx) => {
-    const r = await tx.periodo.updateMany({ where: { id }, data: { cerrado } });
-    if (r.count === 0) throw new ErrorUsuario('Periodo no encontrado.', 404);
+    const p = await tx.periodo.findUnique({ where: { id }, select: { nombre: true, cerrado: true } });
+    if (!p) throw new ErrorUsuario('Periodo no encontrado.', 404);
+    await tx.periodo.update({ where: { id }, data: { cerrado } });
+    if (cerrado && !p.cerrado) {
+      // Al cerrar el periodo, los boletines quedan listos: aviso a todas las familias.
+      const estudiantes = (await tx.estudiante.findMany({ where: { activo: true }, select: { id: true } })).map((e) => e.id);
+      const familias = await familiasDe(tx, estudiantes);
+      await avisar(tx, [...familias.values()].flat(), {
+        tipo: 'BOLETIN',
+        titulo: `Boletín del ${p.nombre.toLowerCase()} disponible`,
+        cuerpo: 'Ya puedes consultar e imprimir el boletín.',
+        enlace: '/boletines',
+      });
+    }
     return { cerrado };
   });
 

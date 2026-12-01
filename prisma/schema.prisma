@@ -44,6 +44,9 @@ model User {
   acudidos       AcudienteEstudiante[]
   asignaciones   DocenteCurso[]
   observaciones  Observacion[]
+  comunicados    Comunicado[]
+  lecturas       ComunicadoLectura[]
+  notificaciones Notificacion[]
 
   @@map("user")
 }
@@ -161,6 +164,7 @@ model Curso {
   estudiantes Estudiante[]
   docentes    DocenteCurso[]
   actividades Actividad[]
+  comunicados Comunicado[]
 
   @@unique([nombre, anio])
   @@map("curso")
@@ -182,6 +186,7 @@ model Estudiante {
   notas         Nota[]
   observaciones Observacion[]
   asistencias   Asistencia[]
+  cobros        Cobro[]
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
@@ -295,4 +300,168 @@ model Asistencia {
   @@id([estudianteId, fecha])
   @@index([fecha])
   @@map("asistencia")
+}
+
+/* ---------- Comunicados ---------- */
+
+enum AlcanceComunicado {
+  COLEGIO
+  CURSO
+}
+
+/// Circular del colegio o de un curso. Las familias confirman la lectura.
+model Comunicado {
+  id                   String              @id @default(uuid()) @db.Uuid
+  titulo               String
+  cuerpo               String
+  alcance              AlcanceComunicado
+  cursoId              String?             @db.Uuid
+  curso                Curso?              @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  autorId              String
+  autor                User                @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  requiereConfirmacion Boolean             @default(true)
+  createdAt            DateTime            @default(now())
+  lecturas             ComunicadoLectura[]
+
+  @@index([cursoId])
+  @@index([createdAt])
+  @@map("comunicado")
+}
+
+model ComunicadoLectura {
+  comunicadoId String     @db.Uuid
+  comunicado   Comunicado @relation(fields: [comunicadoId], references: [id], onDelete: Cascade)
+  usuarioId    String
+  usuario      User       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  leidoEn      DateTime   @default(now())
+
+  @@id([comunicadoId, usuarioId])
+  @@map("comunicado_lectura")
+}
+
+/* ---------- Notificaciones (dentro de la app) ---------- */
+
+enum TipoNotificacion {
+  ASISTENCIA
+  NOTA
+  OBSERVACION
+  COMUNICADO
+  BOLETIN
+  PAGO
+}
+
+model Notificacion {
+  id        String           @id @default(uuid()) @db.Uuid
+  usuarioId String
+  usuario   User             @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tipo      TipoNotificacion
+  titulo    String
+  cuerpo    String
+  /// Ruta interna a la que lleva (siempre relativa, nunca un enlace externo)
+  enlace    String?
+  leida     Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([usuarioId, leida, createdAt])
+  @@map("notificacion")
+}
+
+/* ---------- Pagos (mensualidades y matrícula) ---------- */
+
+enum TipoRecargo {
+  NINGUNO
+  FIJO
+  PORCENTAJE
+}
+
+/// Reglas de cobro del colegio (una fila, id = 1). Valores en pesos colombianos (enteros).
+model ConfigPagos {
+  id                     Int         @id @default(1)
+  /// Día del mes hasta el cual se paga sin recargo (1–28)
+  diaLimite              Int         @default(5)
+  /// Meses que se cobra mensualidad (2 = febrero … 11 = noviembre)
+  mesInicio              Int         @default(2)
+  mesFin                 Int         @default(11)
+  mensualidad            Int
+  matricula              Int         @default(0)
+  /// Mes en que vence la matrícula (día límite de ese mes)
+  mesMatricula           Int         @default(1)
+  recargoTipo            TipoRecargo @default(NINGUNO)
+  /// Pesos si es FIJO; porcentaje (0–100) si es PORCENTAJE
+  recargoValor           Decimal     @default(0) @db.Decimal(12, 2)
+  /// Descuento (%) para el segundo hermano en adelante (mismo acudiente)
+  descuentoHermanos      Decimal     @default(0) @db.Decimal(5, 2)
+  /// Descuento (%) por pronto pago si se paga hasta el día indicado
+  descuentoProntoPago    Decimal     @default(0) @db.Decimal(5, 2)
+  diaProntoPago          Int         @default(0)
+  /// Días antes del límite para enviar recordatorio
+  diasRecordatorio       Int         @default(3)
+  updatedAt              DateTime    @updatedAt
+
+  @@map("config_pagos")
+}
+
+/// Valor por grado (si un grado no tiene fila, se usa el valor general).
+model TarifaGrado {
+  grado       Int  @id
+  mensualidad Int
+  matricula   Int?
+
+  @@map("tarifa_grado")
+}
+
+enum ConceptoCobro {
+  MATRICULA
+  MENSUALIDAD
+}
+
+/// Cuenta por cobrar de un estudiante (una por concepto y mes). El total del día se calcula: base − descuentos + recargo.
+model Cobro {
+  id              String        @id @default(uuid()) @db.Uuid
+  estudianteId    String        @db.Uuid
+  estudiante      Estudiante    @relation(fields: [estudianteId], references: [id], onDelete: Cascade)
+  concepto        ConceptoCobro
+  anio            Int
+  /// Mes de la mensualidad (1–12); para matrícula, 0
+  mes             Int
+  descripcion     String
+  valorBase       Int
+  /// Descuento fijo ya calculado al generar el cobro (p. ej. hermanos), en pesos
+  descuento       Int           @default(0)
+  motivoDescuento String?
+  fechaLimite     DateTime      @db.Date
+  pagos           Pago[]
+  createdAt       DateTime      @default(now())
+
+  @@unique([estudianteId, concepto, anio, mes])
+  @@index([anio, mes])
+  @@map("cobro")
+}
+
+enum MedioPago {
+  EFECTIVO
+  TRANSFERENCIA
+  NEQUI
+  DAVIPLATA
+  OTRO
+}
+
+model Pago {
+  id            String    @id @default(uuid()) @db.Uuid
+  /// Número de recibo consecutivo (lo asigna la base)
+  recibo        Int       @unique @default(autoincrement())
+  cobroId       String    @db.Uuid
+  cobro         Cobro     @relation(fields: [cobroId], references: [id], onDelete: Restrict)
+  fecha         DateTime  @db.Date
+  valor         Int
+  /// Lo que correspondía pagar ese día (con recargo o pronto pago) — queda en el recibo
+  totalDelDia   Int
+  medio         MedioPago
+  referencia    String?
+  registradoPor String
+  anulado       Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  @@index([cobroId])
+  @@map("pago")
 }

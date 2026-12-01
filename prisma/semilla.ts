@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../lib/generated/prisma/client.ts';
 import { hashClave } from '../lib/servidor/clave.ts';
+import { conDescuentoHermanos, fechaLimite, MESES, mesesCobrables, totalDelDia, type ReglasPago } from '../lib/pagos.ts';
 
 process.loadEnvFile('.env');
 const url = process.env.MIGRACIONES_DATABASE_URL;
@@ -37,9 +38,10 @@ const notaDe = (base: number) => Math.min(5, Math.max(1, Math.round(entre(base -
 
 /* ---------- borrar los datos académicos (TRUNCATE no pasa por RLS; solo lo puede hacer el dueño) ---------- */
 // Los usuarios de prueba se conservan (y sus sesiones abiertas); solo se recrean si no existen.
-await db.$executeRawUnsafe(`TRUNCATE "asistencia", "nota", "actividad", "observacion", "acudiente_estudiante", "docente_curso",
+await db.$executeRawUnsafe(`TRUNCATE "pago", "cobro", "tarifa_grado", "config_pagos", "notificacion", "comunicado_lectura", "comunicado", "asistencia", "nota", "actividad", "observacion", "acudiente_estudiante", "docente_curso",
   "estudiante", "curso", "materia", "periodo", "nivel_desempeno", "configuracion" CASCADE`);
 await db.$executeRawUnsafe(`ALTER SEQUENCE estudiante_codigo_seq RESTART WITH 1`);
+await db.$executeRawUnsafe(`ALTER SEQUENCE pago_recibo_seq RESTART WITH 1`);
 
 /* ---------- usuarios ---------- */
 const hash = await hashClave(clave);
@@ -197,6 +199,23 @@ const resumen = await db.$transaction(
     }
     await tx.$executeRaw`SELECT set_config('app.usuario_id', ${uid.directivo}, true)`;
 
+    // Una familia (acudiente ficticio) para cada estudiante que no tenga: así los comunicados muestran
+    // "X de Y familias leyeron" con números realistas. Estas cuentas no se usan para entrar.
+    const conAcudiente = new Set(['Valentina', 'Samuel', 'Camila']);
+    let nFamilia = 0;
+    for (const e of estudiantes.filter((x) => !conAcudiente.has(x.nombre.split(' ')[0]))) {
+      nFamilia++;
+      const email = `familia${String(nFamilia).padStart(2, '0')}@freire.test`;
+      const apellido = e.nombre.split(' ').slice(-2, -1)[0] ?? 'Familia';
+      let id = (await tx.user.findUnique({ where: { email }, select: { id: true } }))?.id;
+      if (!id) {
+        id = crypto.randomUUID();
+        await tx.user.create({ data: { id, email, name: `Familia ${apellido} (prueba)`, rol: 'ACUDIENTE', emailVerified: true } });
+        await tx.account.create({ data: { id: crypto.randomUUID(), accountId: id, providerId: 'credential', userId: id, password: hash } });
+      }
+      await tx.acudienteEstudiante.create({ data: { acudienteId: id, estudianteId: e.id, parentesco: azar() < 0.6 ? 'Madre' : 'Padre' } });
+    }
+
     // Asistencia de noviembre (días hábiles). Los estudiantes en riesgo faltan más.
     const dias: string[] = [];
     for (let d = new Date('2026-11-03T12:00:00Z'); d <= new Date('2026-11-30T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) {
@@ -212,13 +231,120 @@ const resumen = await db.$transaction(
       }
     }
     await tx.asistencia.createMany({ data: asistencias });
+    // Para la demo: Samuel llegó tarde el último día (coincide con la notificación de su mamá).
+    await tx.asistencia.update({
+      where: { estudianteId_fecha: { estudianteId: porNombre('Samuel'), fecha: new Date('2026-11-30') } },
+      data: { estado: 'TARDE', detalle: 'Llegó 7:20 a. m.' },
+    });
 
-    return { estudiantes: estudiantes.length, asignaciones: asignaciones.length, totalNotas, asistencias: asistencias.length };
+    // Comunicados (cada uno creado por su autor) y lecturas (cada una por su lector): así lo exige el RLS.
+    const comoUsuario = (id: string) => tx.$executeRaw`SELECT set_config('app.usuario_id', ${id}, true)`;
+    await comoUsuario(uid.directivo);
+    const reunion = await tx.comunicado.create({
+      data: {
+        titulo: 'Reunión de padres de familia · entrega de boletines del periodo 3',
+        cuerpo: 'Los esperamos el viernes 5 de diciembre a las 7:00 a. m. en el salón de actos.\nSe entregarán los boletines del tercer periodo y se socializará el plan de cierre de año.\nLa asistencia es obligatoria para el acudiente principal.',
+        alcance: 'COLEGIO', autorId: uid.directivo, requiereConfirmacion: true, createdAt: new Date('2026-11-28T14:00:00Z'),
+      },
+    });
+    await tx.comunicado.create({
+      data: {
+        titulo: 'Jornada de vacunación',
+        cuerpo: 'El martes 9 de diciembre la Secretaría de Salud realizará jornada de vacunación en el colegio. Envíen el carné de vacunas.',
+        alcance: 'COLEGIO', autorId: uid.directivo, requiereConfirmacion: false, createdAt: new Date('2026-11-20T15:00:00Z'),
+      },
+    });
+    await comoUsuario(uid.docente1);
+    const salida = await tx.comunicado.create({
+      data: {
+        titulo: 'Salida pedagógica al Museo de Ciencias',
+        cuerpo: 'El jueves 11 de diciembre 5° A visitará el museo. Salida 7:30 a. m., regreso 12:00 m. Deben traer refrigerio y el uniforme de diario.',
+        alcance: 'CURSO', cursoId: cursos['5° A'], autorId: uid.docente1, requiereConfirmacion: true, createdAt: new Date('2026-11-29T13:00:00Z'),
+      },
+    });
+    const familiasDemo = await tx.acudienteEstudiante.findMany({ select: { acudienteId: true, estudiante: { select: { cursoId: true } } } });
+    const lectores = new Map<string, Set<string>>([[reunion.id, new Set()], [salida.id, new Set()]]);
+    for (const f of familiasDemo) {
+      if (f.acudienteId === uid.acudiente1) continue; // Carolina aún no los ha leído: lo hace en vivo en la demo
+      if (azar() < 0.68) lectores.get(reunion.id)!.add(f.acudienteId);
+      if (f.estudiante.cursoId === cursos['5° A'] && azar() < 0.55) lectores.get(salida.id)!.add(f.acudienteId);
+    }
+    lectores.get(reunion.id)!.add(uid.acudiente2);
+    for (const [comunicadoId, ids] of lectores) {
+      for (const usuarioId of ids) {
+        await comoUsuario(usuarioId);
+        await tx.comunicadoLectura.create({ data: { comunicadoId, usuarioId } });
+      }
+    }
+
+    // ---------- Pagos: reglas, valores por grado, cobros del año e historial ----------
+    await comoUsuario(uid.directivo);
+    const reglas: ReglasPago = {
+      diaLimite: 5, mesInicio: 2, mesFin: 11, mensualidad: 280000, matricula: 350000, mesMatricula: 1,
+      recargoTipo: 'FIJO', recargoValor: 15000, descuentoHermanos: 10, descuentoProntoPago: 3, diaProntoPago: 2, diasRecordatorio: 3,
+    };
+    await tx.configPagos.create({ data: { id: 1, ...reglas } });
+    const TARIFAS: Record<number, { mensualidad: number; matricula: number }> = { 3: { mensualidad: 260000, matricula: 330000 }, 4: { mensualidad: 270000, matricula: 340000 }, 5: { mensualidad: 280000, matricula: 350000 } };
+    await tx.tarifaGrado.createMany({ data: Object.entries(TARIFAS).map(([g, t]) => ({ grado: Number(g), ...t })) });
+    const gradoDe: Record<string, number> = { [cursos['3° A']]: 3, [cursos['4° A']]: 4, [cursos['5° A']]: 5 };
+    const vinc = await tx.acudienteEstudiante.findMany({ select: { acudienteId: true, estudianteId: true, estudiante: { select: { codigo: true } } } });
+    const hermanos = conDescuentoHermanos(vinc.map((v) => ({ acudienteId: v.acudienteId, estudianteId: v.estudianteId, codigo: v.estudiante.codigo })));
+    const cobrosData = [];
+    for (const e of estudiantes) {
+      const t = TARIFAS[gradoDe[e.cursoId]];
+      cobrosData.push({ estudianteId: e.id, concepto: 'MATRICULA' as const, anio: ANIO, mes: 0, descripcion: `Matrícula ${ANIO}`, valorBase: t.matricula, descuento: 0, fechaLimite: new Date(fechaLimite(ANIO, reglas.mesMatricula, reglas.diaLimite)) });
+      for (const mes of mesesCobrables(reglas)) {
+        const descuento = hermanos.has(e.id) ? Math.round((t.mensualidad * reglas.descuentoHermanos) / 100) : 0;
+        cobrosData.push({
+          estudianteId: e.id, concepto: 'MENSUALIDAD' as const, anio: ANIO, mes, descripcion: `Mensualidad ${MESES[mes - 1]} ${ANIO}`,
+          valorBase: t.mensualidad, descuento, motivoDescuento: descuento ? `Hermanos ${reglas.descuentoHermanos} %` : null,
+          fechaLimite: new Date(fechaLimite(ANIO, mes, reglas.diaLimite)),
+        });
+      }
+    }
+    await tx.cobro.createMany({ data: cobrosData });
+    const cobrosDb = await tx.cobro.findMany({ select: { id: true, estudianteId: true, concepto: true, mes: true, valorBase: true, descuento: true, fechaLimite: true }, orderBy: [{ mes: 'asc' }] });
+    const deudores = new Set(['Brayan', 'Jerónimo', 'Thiago'].map(porNombre));
+    const deCarolina = new Set([porNombre('Valentina'), porNombre('Samuel')]);
+    const MEDIOS = ['EFECTIVO', 'TRANSFERENCIA', 'NEQUI', 'TRANSFERENCIA', 'DAVIPLATA'] as const;
+    let pagosCreados = 0;
+    for (const c of cobrosDb) {
+      const fl = c.fechaLimite.toISOString().slice(0, 10);
+      if (fl > '2026-11-30') continue;
+      // Quién no ha pagado: Carolina debe noviembre (para registrarlo en vivo); los deudores, octubre y noviembre; algunos, noviembre.
+      if (deCarolina.has(c.estudianteId) && c.mes === 11) continue;
+      if (deudores.has(c.estudianteId) && c.mes >= 10) continue;
+      if (!deCarolina.has(c.estudianteId) && c.mes === 11 && azar() < 0.25) continue;
+      const tarde = !deCarolina.has(c.estudianteId) && (deudores.has(c.estudianteId) ? azar() < 0.5 : azar() < 0.1);
+      const dia = tarde ? 8 + Math.floor(azar() * 12) : deCarolina.has(c.estudianteId) ? 2 : 1 + Math.floor(azar() * 5);
+      const fecha = `${fl.slice(0, 8)}${String(dia).padStart(2, '0')}`;
+      const total = totalDelDia({ concepto: c.concepto, valorBase: c.valorBase, descuento: c.descuento, fechaLimite: fl }, reglas, fecha).total;
+      await tx.pago.create({
+        data: { cobroId: c.id, fecha: new Date(fecha), valor: total, totalDelDia: total, medio: MEDIOS[Math.floor(azar() * MEDIOS.length)], registradoPor: uid.directivo },
+      });
+      pagosCreados++;
+    }
+
+    // Notificaciones de ejemplo para la mamá de la demo (las demás se generan solas al usar la app).
+    await comoUsuario(uid.directivo);
+    const n = (titulo: string, cuerpo: string, tipo: 'ASISTENCIA' | 'NOTA' | 'OBSERVACION' | 'COMUNICADO' | 'BOLETIN', enlace: string, fecha: string, leida = false) =>
+      ({ usuarioId: uid.acudiente1, titulo, cuerpo, tipo, enlace, leida, createdAt: new Date(fecha) });
+    await tx.notificacion.createMany({
+      data: [
+        n('Samuel llegó tarde', 'Registro del lunes, 30 de noviembre · Llegó 7:20 a. m.', 'ASISTENCIA', `/estudiantes/${porNombre('Samuel')}`, '2026-11-30T12:30:00Z'),
+        n('Nuevo comunicado · 5° A', 'Salida pedagógica al Museo de Ciencias', 'COMUNICADO', `/comunicados#${salida.id}`, '2026-11-29T13:00:00Z'),
+        n('Nuevo comunicado', 'Reunión de padres de familia · entrega de boletines del periodo 3', 'COMUNICADO', `/comunicados#${reunion.id}`, '2026-11-28T14:00:00Z'),
+        n('Felicitación para Valentina', 'Excelente participación en clase y muy buena exposición sobre los ecosistemas.', 'OBSERVACION', `/estudiantes/${porNombre('Valentina')}`, '2026-11-26T16:00:00Z', true),
+        n('Boletín del periodo 2 disponible', 'Ya puedes consultar e imprimir el boletín.', 'BOLETIN', '/boletines', '2026-06-20T15:00:00Z', true),
+      ],
+    });
+
+    return { estudiantes: estudiantes.length, asignaciones: asignaciones.length, totalNotas, asistencias: asistencias.length, pagos: pagosCreados };
   },
   { timeout: 120_000 },
 );
 
 await db.$disconnect();
-console.log(`Semilla aplicada: ${resumen.estudiantes} estudiantes, ${resumen.asignaciones} asignaciones docente-materia, ${resumen.totalNotas} notas, ${resumen.asistencias} registros de asistencia.`);
+console.log(`Semilla aplicada: ${resumen.estudiantes} estudiantes, ${resumen.asignaciones} asignaciones docente-materia, ${resumen.totalNotas} notas, ${resumen.asistencias} registros de asistencia, ${resumen.pagos} pagos.`);
 console.log('Usuarios de prueba (contraseña = SEMILLA_CLAVE de .env):');
 for (const u of Object.values(USUARIOS)) console.log(`  ${u.rol.padEnd(10)} ${u.email}`);

@@ -1,6 +1,9 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
+import { ROLES } from '@/lib/permisos.ts';
+import { CUENTAS_DEMO, modoDemo } from '@/lib/servidor/demo.ts';
+import { BotonesDemo } from './BotonesDemo.tsx';
 import { FormularioIngreso } from './FormularioIngreso.tsx';
 
 export default async function Ingresar() {
@@ -16,6 +19,7 @@ export default async function Ingresar() {
             <h1 className="mt-1 text-2xl font-bold text-carbon-950">Centro de Enseñanza Freire</h1>
             <p className="mt-2 text-sm text-carbon-600">Ingresa con el correo que te dio el colegio.</p>
           </div>
+          {modoDemo() ? <BotonesDemo cuentas={ROLES.map((rol) => ({ rol, quien: CUENTAS_DEMO[rol].quien, descripcion: CUENTAS_DEMO[rol].descripcion }))} /> : null}
           <FormularioIngreso />
           <p className="mt-6 text-center text-xs text-carbon-600">«Enseñamos con pedagogía, calidad y profesionalismo»</p>
         </div>

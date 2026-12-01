@@ -7,6 +7,9 @@ import * as esq from '@/lib/esquemas.ts';
 import type { Accion } from '@/lib/permisos.ts';
 import * as acad from '@/lib/servidor/academico.ts';
 import * as asis from '@/lib/servidor/asistencia.ts';
+import * as comu from '@/lib/servidor/comunicados.ts';
+import * as notif from '@/lib/servidor/notificaciones.ts';
+import * as pagos from '@/lib/servidor/pagos.ts';
 import { auth } from '@/lib/servidor/auth.ts';
 import * as cuentas from '@/lib/servidor/usuarios.ts';
 import { ejecutar, type DepsAccion } from '@/lib/servidor/acciones-core.ts';
@@ -76,3 +79,23 @@ export const accionCambiarClave = async (entrada: unknown) =>
     const sesion = await auth().api.getSession({ headers: await headers() });
     return cuentas.cambiarClavePropia(u, d, sesion?.session.token);
   });
+
+/* Comunicados */
+export const accionPublicarComunicado = async (entrada: unknown) => correr('comunicados:publicar', esq.ComunicadoSchema, entrada, comu.publicarComunicado);
+export const accionBorrarComunicado = async (entrada: unknown) =>
+  correr('comunicados:publicar', esq.IdUuidSchema, entrada, (u, d) => comu.borrarComunicado(u, d.id));
+export const accionConfirmarLectura = async (entrada: unknown) =>
+  correr('cuenta:propia', esq.IdUuidSchema, entrada, (u, d) => comu.confirmarLectura(u, d.id));
+
+/* Notificaciones propias */
+export const accionMarcarNotificaciones = async (entrada: unknown) =>
+  correr('cuenta:propia', z.object({ id: z.uuid().optional() }).strict(), entrada, (u, d) => notif.marcarLeidas(u, d.id));
+
+/* Pagos (solo directivo) */
+export const accionGuardarReglasPago = async (entrada: unknown) => correr('pagos:gestionar', esq.ReglasPagoSchema, entrada, pagos.guardarReglasPago);
+export const accionGuardarTarifas = async (entrada: unknown) => correr('pagos:gestionar', esq.TarifasSchema, entrada, pagos.guardarTarifas);
+export const accionGenerarCobros = async (entrada: unknown) => correr('pagos:gestionar', esq.GenerarCobrosSchema, entrada, pagos.generarCobros);
+export const accionRegistrarPago = async (entrada: unknown) => correr('pagos:gestionar', esq.PagoSchema, entrada, pagos.registrarPago);
+export const accionAnularPago = async (entrada: unknown) => correr('pagos:gestionar', esq.IdUuidSchema, entrada, (u, d) => pagos.anularPago(u, d.id));
+export const accionEnviarRecordatorios = async (entrada: unknown) =>
+  correr('pagos:gestionar', z.object({}).strict(), entrada, (u) => pagos.enviarRecordatorios(u));

@@ -7,6 +7,8 @@ import { puede, ROLES, type Rol, type Usuario } from '../lib/permisos.ts';
 import { ejecutar } from '../lib/servidor/acciones-core.ts';
 import { exportarCurso, exportarPlanilla } from '../lib/servidor/exportar.ts';
 import { claveTemporal } from '../lib/servidor/usuarios.ts';
+import { credencialesDemo, modoDemo } from '../lib/servidor/demo.ts';
+import { ComunicadoSchema } from '../lib/esquemas.ts';
 
 const usuario = (rol: Rol, extra: Partial<Usuario> = {}): Usuario => ({ id: `u-${rol}`, nombre: rol, email: `${rol.toLowerCase()}@freire.test`, rol, ...extra });
 
@@ -87,4 +89,28 @@ test('exportar: 401 sin sesión, 403 por rol, 400 con parámetros inválidos', a
   assert.equal((await exportarPlanilla(req(`curso=${id}&materia=${id}`), { usuario: async () => usuario('ACUDIENTE') })).status, 403);
   assert.equal((await exportarPlanilla(req(`curso=x&materia=${id}`), { usuario: async () => usuario('DOCENTE') })).status, 400);
   assert.equal((await exportarCurso(new Request(`http://localhost:5260/api/exportar/curso?curso=${id}`), { usuario: async () => usuario('DOCENTE') })).status, 403);
+});
+
+/* ---------- Modo presentación ---------- */
+
+test('modo presentación: apagado por defecto y en producción', () => {
+  assert.equal(modoDemo({}), false);
+  assert.equal(modoDemo({ MODO_DEMO: 'false', SEMILLA_CLAVE: 'una-clave-larga' }), false);
+  assert.equal(modoDemo({ MODO_DEMO: 'true' }), false); // sin contraseña de demo no hay nada que usar
+  assert.equal(modoDemo({ MODO_DEMO: 'true', SEMILLA_CLAVE: 'corta' }), false);
+  assert.equal(credencialesDemo('DIRECTIVO', {}), null);
+});
+
+test('modo presentación: solo cuentas ficticias .test', () => {
+  const env = { MODO_DEMO: 'true', SEMILLA_CLAVE: 'una-clave-larga-123' };
+  for (const rol of ROLES) {
+    const c = credencialesDemo(rol, env);
+    assert.ok(c && c.email.endsWith('@freire.test'), rol);
+  }
+});
+
+test('comunicados: solo directivo y docente publican; curso obligatorio si es de curso', () => {
+  for (const rol of ROLES) assert.equal(puede(rol, 'comunicados:publicar'), rol === 'DIRECTIVO' || rol === 'DOCENTE', rol);
+  assert.ok(!ComunicadoSchema.safeParse({ titulo: 'Hola', cuerpo: 'x', alcance: 'CURSO', requiereConfirmacion: true }).success);
+  assert.ok(ComunicadoSchema.safeParse({ titulo: 'Hola', cuerpo: 'x', alcance: 'COLEGIO', requiereConfirmacion: true }).success);
 });

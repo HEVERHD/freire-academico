@@ -1,0 +1,11 @@
+# Nada de secretos ni datos locales dentro de la imagen
+.env*
+!.env.example
+.pgdata/
+node_modules/
+.next/
+lib/generated/
+.git/
+tests/
+*.tsbuildinfo
+npm-debug.log*

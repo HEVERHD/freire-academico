@@ -6,6 +6,9 @@ import { formatearNota, redondear } from '@/lib/calculos.ts';
 import { fechaCorta, iniciales, tonoNota, TIPO_OBSERVACION } from '@/lib/formato.ts';
 import type { Usuario } from '@/lib/permisos.ts';
 import { panelDirectivo, panelDocente, panelFamilia } from '@/lib/servidor/academico.ts';
+import { pendientesDeConfirmar } from '@/lib/servidor/comunicados.ts';
+import { resumenPagosFamilia } from '@/lib/servidor/pagos.ts';
+import { pesos } from '@/lib/pagos.ts';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
 import { AnilloNota, BotonEnlace, EncabezadoPagina, Metrica, PastillaNota, Tarjeta, Vacio } from '../_ui/ui.tsx';
 import { InstalarApp } from '../_ui/InstalarApp.tsx';
@@ -13,9 +16,34 @@ import { InstalarApp } from '../_ui/InstalarApp.tsx';
 export default async function Panel() {
   const u = await usuarioDeHeaders(await headers());
   if (!u) redirect('/ingresar');
+  const porConfirmar = u.rol === 'ACUDIENTE' || u.rol === 'ESTUDIANTE' ? await pendientesDeConfirmar(u) : 0;
+  const pagosFamilia = u.rol === 'ACUDIENTE' ? await resumenPagosFamilia(u) : null;
   return (
     <>
       <InstalarApp />
+      {porConfirmar ? (
+        <Link href="/comunicados" className="mb-6 flex items-center gap-3 rounded-2xl border border-dorado-300 bg-dorado-50 p-4 hover:bg-dorado-100">
+          <span aria-hidden className="text-2xl">📢</span>
+          <span className="flex-1 text-sm">
+            <b className="text-carbon-950">{porConfirmar === 1 ? 'Tienes 1 comunicado' : `Tienes ${porConfirmar} comunicados`} por leer.</b>
+            <span className="block text-carbon-700">El colegio te pide confirmar que lo leíste.</span>
+          </span>
+          <span className="text-sm font-semibold text-marca-700">Ver →</span>
+        </Link>
+      ) : null}
+      {pagosFamilia && (pagosFamilia.vencido > 0 || pagosFamilia.proximo) ? (
+        <Link href="/pagos" className={`mb-6 flex items-center gap-3 rounded-2xl border p-4 ${pagosFamilia.vencido > 0 ? 'border-marca-200 bg-marca-50 hover:bg-marca-100' : 'border-carbon-200 bg-white hover:bg-carbon-50'}`}>
+          <span aria-hidden className="text-2xl">💳</span>
+          <span className="flex-1 text-sm">
+            {pagosFamilia.vencido > 0 ? (
+              <><b className="text-marca-800">Tienes pagos vencidos por {pesos(pagosFamilia.vencido)}.</b><span className="block text-carbon-700">Acércate a la secretaría o paga por transferencia.</span></>
+            ) : (
+              <><b className="text-carbon-950">Próximo pago: {pesos(pagosFamilia.proximo!.saldo)}</b><span className="block text-carbon-700">{pagosFamilia.proximo!.descripcion} · hasta el {new Date(`${pagosFamilia.proximo!.fechaLimite}T12:00:00Z`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', timeZone: 'America/Bogota' })}</span></>
+            )}
+          </span>
+          <span className="text-sm font-semibold text-marca-700">Ver →</span>
+        </Link>
+      ) : null}
       {u.rol === 'DIRECTIVO' ? <Directivo u={u} /> : u.rol === 'DOCENTE' ? <Docente u={u} /> : <Familia u={u} />}
     </>
   );

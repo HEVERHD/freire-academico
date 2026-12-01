@@ -4,6 +4,7 @@ import type { AsistenciaSchema } from '../esquemas.ts';
 import type { Usuario } from '../permisos.ts';
 import { ErrorUsuario } from './acciones-core.ts';
 import { conUsuario, type Tx } from './db.ts';
+import { avisar, familiasDe } from './notificaciones.ts';
 import { filtroVisibles } from './repositorio.ts';
 
 /** Asistencia diaria. RLS: solo estudiantes visibles; solo directivo/docente escriben; sin fechas futuras. */
@@ -65,6 +66,11 @@ export const guardarAsistencia = (u: Usuario, d: z.infer<typeof AsistenciaSchema
     const delCurso = new Set((await tx.estudiante.findMany({ where: { cursoId: d.cursoId }, select: { id: true } })).map((e) => e.id));
     if (d.registros.some((r) => !delCurso.has(r.estudianteId))) throw new ErrorUsuario('Hay estudiantes que no son de este curso.');
     const fecha = fechaDb(d.fecha);
+    const antes = new Map(
+      (await tx.asistencia.findMany({ where: { fecha, estudianteId: { in: d.registros.map((r) => r.estudianteId) } }, select: { estudianteId: true, estado: true } }))
+        .map((a) => [a.estudianteId, a.estado]),
+    );
+    const novedades = d.registros.filter((r) => (r.estado === 'AUSENTE' || r.estado === 'TARDE') && antes.get(r.estudianteId) !== r.estado);
     for (const r of d.registros) {
       const datos = { estado: r.estado, detalle: r.detalle || null, registradoPor: u.id };
       await tx.asistencia.upsert({
@@ -73,7 +79,21 @@ export const guardarAsistencia = (u: Usuario, d: z.infer<typeof AsistenciaSchema
         update: datos,
       });
     }
-    return { guardados: d.registros.length };
+    if (novedades.length) {
+      const nombres = new Map((await tx.estudiante.findMany({ where: { id: { in: novedades.map((n) => n.estudianteId) } }, select: { id: true, nombres: true } })).map((e) => [e.id, e.nombres]));
+      const familias = await familiasDe(tx, novedades.map((n) => n.estudianteId));
+      const dia = new Date(`${d.fecha}T12:00:00Z`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
+      for (const n of novedades) {
+        const nombre = nombres.get(n.estudianteId) ?? 'El estudiante';
+        await avisar(tx, familias.get(n.estudianteId) ?? [], {
+          tipo: 'ASISTENCIA',
+          titulo: n.estado === 'AUSENTE' ? `${nombre} faltó a clase` : `${nombre} llegó tarde`,
+          cuerpo: `Registro del ${dia}${n.detalle ? ` · ${n.detalle}` : ''}.`,
+          enlace: `/estudiantes/${n.estudianteId}`,
+        });
+      }
+    }
+    return { guardados: d.registros.length, avisos: novedades.length };
   });
 
 /** Resumen por estudiante visible (para familias y ficha) con las últimas faltas. */

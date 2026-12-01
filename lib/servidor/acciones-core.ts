@@ -12,7 +12,7 @@ export type Resultado<T = undefined> =
 
 /** Error con un mensaje apto para mostrar (validaciones de negocio). */
 export class ErrorUsuario extends Error {
-  constructor(mensaje: string, readonly codigo: 400 | 404 | 409 = 400) {
+  constructor(mensaje: string, readonly codigo: 400 | 403 | 404 | 409 = 400) {
     super(mensaje);
   }
 }

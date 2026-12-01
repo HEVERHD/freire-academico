@@ -13,7 +13,8 @@ const seguridad = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  output: 'standalone', // imagen de contenedor para Cloud Run / AWS App Runner (no Vercel)
+  // Vercel crea sus propias funciones; standalone se reserva para despliegues en contenedor.
+  ...(process.env.VERCEL ? {} : { output: 'standalone' as const }),
   images: { unoptimized: true },
   async headers() {
     return [

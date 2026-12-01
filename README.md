@@ -60,7 +60,41 @@ No hay registro público: las cuentas las crea el colegio.
 
 **Diseño para celular:** todas las pantallas se adaptan a teléfonos. Por ejemplo, en la ficha del estudiante la tabla de notas se convierte en tarjetas, y la planilla se desplaza con la columna de nombres fija.
 
-**Pendiente:** notificaciones a acudientes (WhatsApp o correo), ingreso de estudiantes con su código, horarios y comunicados.
+**Comunicados** (circulares):
+- El directivo publica a todo el colegio o a un curso; el docente, solo a los cursos donde dicta.
+- Las familias confirman que leyeron, y quien publica ve «11 de 23 familias leyeron», con la lista de quién falta.
+- Al publicar, se avisa a las familias destinatarias.
+
+**Notificaciones** (campanita): se crean solas cuando…
+- un estudiante falta o llega tarde;
+- le ponen una nota por debajo de la aprobatoria;
+- hay una observación visible para la familia;
+- llega un comunicado;
+- se cierra un periodo y el boletín ya está disponible.
+
+Cada persona ve solo las suyas, y la base rechaza enlaces externos dentro de ellas.
+
+**Modo presentación:** botones en la pantalla de ingreso para entrar con un clic como directivo, docente, acudiente o estudiante.
+- Solo aparece si el servidor tiene `MODO_DEMO="true"`, y solo sirve para las cuentas ficticias `@freire.test`.
+- El servidor inicia sesión con la contraseña de demo (`SEMILLA_CLAVE`), que nunca llega al navegador.
+- **En producción no se define.**
+
+**Pagos y cartera** (directivo; el acudiente ve su estado de cuenta):
+- **Todo configurable** en *Configuración → Pagos*:
+  - día límite de pago (por defecto el 5) y meses que se cobran (por ejemplo, febrero a noviembre);
+  - matrícula y mes en que vence;
+  - valor general y valor por grado;
+  - recargo por mora (fijo o porcentaje);
+  - descuento por hermanos (a partir del segundo hijo del mismo acudiente) y por pronto pago (si se paga hasta cierto día);
+  - días de anticipación del recordatorio.
+- «Generar cobros del año» crea la matrícula y las mensualidades de cada estudiante. No duplica.
+- Al registrar un pago (efectivo, transferencia, Nequi, Daviplata) se calcula el total de ese día (recargo o pronto pago) y se genera un **recibo consecutivo para imprimir**. La familia recibe el aviso.
+- Cartera por mes con lo recaudado, lo que falta por cobrar, las familias al día y la cartera vencida del año. Incluye filtros, búsqueda, recordatorios con un clic y descarga a Excel.
+- Los pagos no se borran: se **anulan** y quedan registrados.
+- Por RLS, lo financiero solo lo ven el directivo y el acudiente del estudiante; docentes y cuentas de estudiante no.
+- **La mora no bloquea boletines ni el acceso.** La jurisprudencia colombiana no permite retener calificaciones por deudas.
+
+**Pendiente:** pago en línea (PSE, tarjeta, Nequi) con una pasarela colombiana; los datos de tarjeta irían directo a la pasarela. Recordatorios automáticos diarios (Cloud Scheduler), envío real por WhatsApp o correo, ingreso con código de estudiante, horarios y calendario.
 
 ## Identidad visual
 
@@ -86,7 +120,7 @@ Todas las combinaciones de texto que se usan cumplen contraste **WCAG AA**: blan
 | Autenticación | Better Auth + Argon2id (`hash-wasm`, WebAssembly: sin binarios nativos) |
 | Validación | Zod |
 | Pruebas | `node:test` |
-| Despliegue (futuro) | Contenedor (`output: 'standalone'`) en GCP Cloud Run o AWS. **No Vercel.** |
+| Despliegue | Vercel (Next.js Functions) + PostgreSQL en Neon. El modo `standalone` se conserva para despliegues alternativos en contenedor. |
 
 ## Correr en local
 
@@ -136,6 +170,8 @@ Abre http://localhost:5260 e ingresa con un usuario de prueba. La contraseña de
 | `acudiente2@freire.test` | Acudiente (padre de Camila) | Solo Camila |
 | `estudiante1@freire.test` | Estudiante (Valentina, 5° A) | Solo ella misma |
 
+Con `MODO_DEMO="true"` en tu `.env` aparecen los botones de **modo presentación** en la pantalla de ingreso. Para la demo, el orden sugerido es: directivo (inicio y alerta temprana) → docente (asistencia y planilla) → acudiente (campanita y comunicado por confirmar) → directivo (comunicados con «X de Y familias leyeron»).
+
 Para probar la creación de cuentas, entra como directivo y crea una en *Usuarios*. Con la contraseña temporal que aparece, ingresa en otra ventana privada: la app te pedirá cambiarla.
 
 La semilla deja los periodos 1 y 2 cerrados, el 3 en curso con 2 de 3 actividades calificadas y el 4 vacío. Algunos estudiantes quedan por debajo de 3.0 para que se vea la alerta temprana. `npm run db:semilla` **borra y recrea** los datos académicos locales (los usuarios de prueba se conservan) e incluye la asistencia de noviembre. Solo corre contra `localhost`.
@@ -152,7 +188,8 @@ npm test
 - `tests/permisos.test.ts`: matriz de roles, filtros por relación, Punycode y Argon2id.
 - `tests/calculos.test.ts`: redondeo, promedios ponderados, nota final, niveles y validaciones de configuración.
 - `tests/acciones.test.ts`: acciones del servidor (401 / 429 / 403 / 400, errores internos ocultos) y armado de calificaciones.
-- `tests/pro.test.ts`: asistencia, contraseñas temporales y cambio obligatorio, permisos de gestión de usuarios, CSV para Excel (incluida la inyección de fórmulas) y permisos de las descargas.
+- `tests/pagos.test.ts`: cálculo de cobros (pronto pago, recargo fijo o porcentual, hermanos, abonos, pagos anulados y estados).
+- `tests/pro.test.ts`: modo presentación (apagado por defecto, solo cuentas `.test`), comunicados, asistencia, contraseñas temporales y cambio obligatorio, permisos de gestión de usuarios, CSV para Excel (incluida la inyección de fórmulas) y permisos de las descargas.
 - `tests/rls.integracion.test.ts`: **aislamiento RLS contra Postgres real** (`freire_test`) con el mismo rol que la app. Cubre:
   - qué ve cada rol;
   - que el docente no califique materias ajenas, periodos cerrados ni estudiantes de otro curso;
@@ -160,6 +197,9 @@ npm test
   - observaciones internas ocultas al acudiente;
   - que nadie firme a nombre de otro;
   - asistencia por rol y sin fechas futuras;
+  - comunicados por curso, lecturas y notificaciones privadas;
+  - el docente solo ve los acudientes de sus estudiantes;
+  - pagos visibles solo para el directivo y el acudiente; solo el directivo registra, a su nombre;
   - DDL bloqueado.
 
   Necesita `npm run db:local` corriendo; si no hay base, se omite.
@@ -195,13 +235,19 @@ scripts/db-local.ts     Postgres local sin Docker
 - **Identidad solo desde la sesión.** El rol lo lee Postgres de la tabla `user` en cada consulta; el cliente no puede subirse de rol.
 - **RLS forzado** en `configuracion`, `curso`, `estudiante`, `acudiente_estudiante` y `docente_curso`. Sin usuario fijado no se ve nada.
 - **La app nunca usa el rol dueño.** Las migraciones corren aparte (en producción, desde el pipeline).
-- **Secretos solo en `.env` local**, ignorado por git. En producción van en un gestor de secretos (Secret Manager / AWS Secrets Manager), nunca en `.env` desplegado.
+- **Secretos solo en `.env` local**, ignorado por git. En producción configúralos como variables cifradas del proveedor (Vercel Environment Variables o un gestor de secretos); nunca los incluyas en el repositorio ni en una imagen.
 - **Dependencias** con versiones exactas, `package-lock.json` y `npm ci`. Nada publicado hace menos de 7 días; `npm audit` sin vulnerabilidades.
 - **Datos de menores (Ley 1581 de 2012):** antes de cargar datos reales se necesita la autorización de los acudientes y la política de tratamiento de datos del colegio. El colegio es el *responsable* de los datos y el proveedor de la plataforma, el *encargado*.
 
-## Pasar a Neon
+## Despliegue
 
-1. Crear el proyecto en Neon, en una región de AWS cercana, por ejemplo `us-east-1`.
-2. Poner la URL del rol dueño en `MIGRACIONES_DATABASE_URL` y ejecutar `npm run db:migrar`.
-3. Crear el rol `freire_app` **por SQL**, no desde la consola de Neon: allí los roles nacen con BYPASSRLS. Luego volver a aplicar los `GRANT` de la migración `rls`.
-4. Poner la URL de `freire_app`, con *pooling*, en `DATABASE_URL`. En producción va en el gestor de secretos.
+Guía paso a paso (Vercel + Neon, variables y migraciones): **[DESPLIEGUE.md](DESPLIEGUE.md)**.
+
+Scripts de producción (todos leen el archivo indicado en `ARCHIVO_ENV`):
+
+| Script | Para qué |
+|---|---|
+| `npm run db:migrar` | Aplica las migraciones con el rol dueño |
+| `npm run db:rol-app` | Crea `freire_app` por SQL con permisos mínimos y guarda `DATABASE_URL` sin mostrarla (`--solo-permisos` para re-aplicarlos) |
+| `npm run db:inicializar -- --nombre … --correo …` | Configuración por defecto y primer directivo con contraseña temporal |
+| `npm run gcp:secretos -- --proyecto … --cuenta …` | Sube los secretos a Secret Manager y da acceso solo a la cuenta de la app |

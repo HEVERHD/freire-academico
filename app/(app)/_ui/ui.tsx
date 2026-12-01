@@ -30,10 +30,10 @@ export function EncabezadoPagina({ titulo, subtitulo, acciones, volver }: { titu
 export function Metrica({ etiqueta, valor, detalle, acento = 'carbon' }: { etiqueta: string; valor: React.ReactNode; detalle?: React.ReactNode; acento?: 'marca' | 'dorado' | 'laurel' | 'carbon' }) {
   const barra = { marca: 'bg-marca-600', dorado: 'bg-dorado-300', laurel: 'bg-laurel-600', carbon: 'bg-carbon-900' }[acento];
   return (
-    <Tarjeta className="relative overflow-hidden p-5">
+    <Tarjeta className="relative overflow-hidden p-4 sm:p-5">
       <div className={`absolute inset-y-0 left-0 w-1 ${barra}`} />
-      <p className="text-xs font-semibold tracking-wider text-carbon-600 uppercase">{etiqueta}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight text-carbon-950 tabular-nums">{valor}</p>
+      <p className="text-[11px] font-semibold tracking-wider text-carbon-600 uppercase sm:text-xs">{etiqueta}</p>
+      <p className="mt-2 text-xl font-bold tracking-tight break-words text-carbon-950 tabular-nums sm:text-3xl">{valor}</p>
       {detalle ? <p className="mt-1 text-sm text-carbon-600">{detalle}</p> : null}
     </Tarjeta>
   );

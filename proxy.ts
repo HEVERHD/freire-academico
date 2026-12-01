@@ -12,7 +12,9 @@ export function proxy(request: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${esDev ? " 'unsafe-eval'" : ''}`,
     // En desarrollo, el overlay de Next inyecta estilos en línea; producción queda estricta.
-    esDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    // Conserva nonce para etiquetas <style>; unsafe-inline como fallback para navegadores
+    // antiguos que no implementan style-src-attr (los modernos aplican esa directiva abajo).
+    esDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}' 'unsafe-inline'`,
     // Atributos style="" (anchos de barras y gráficas calculados en el servidor). React escapa su contenido;
     // no habilita <style> ni scripts en línea.
     "style-src-attr 'unsafe-inline'",

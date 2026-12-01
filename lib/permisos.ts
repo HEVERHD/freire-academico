@@ -18,6 +18,9 @@ export type Accion =
   | 'exportar'
   | 'configuracion:editar'
   | 'usuarios:gestionar'
+  | 'comunicados:publicar'
+  | 'pagos:gestionar'
+  | 'pagos:ver'
   | 'cuenta:propia';
 
 const TODOS: readonly Accion[] = ['estudiantes:ver', 'cursos:ver', 'notas:ver', 'boletines:ver', 'cuenta:propia'];
@@ -25,10 +28,11 @@ const TODOS: readonly Accion[] = ['estudiantes:ver', 'cursos:ver', 'notas:ver', 
 const MATRIZ: Record<Rol, readonly Accion[]> = {
   DIRECTIVO: [
     ...TODOS, 'estudiantes:crear', 'notas:editar', 'observaciones:crear', 'asistencia:tomar',
-    'boletines:curso', 'exportar', 'configuracion:editar', 'usuarios:gestionar',
+    'boletines:curso', 'exportar', 'configuracion:editar', 'usuarios:gestionar', 'comunicados:publicar',
+    'pagos:gestionar', 'pagos:ver',
   ],
-  DOCENTE: [...TODOS, 'notas:editar', 'observaciones:crear', 'asistencia:tomar', 'exportar'],
-  ACUDIENTE: TODOS,
+  DOCENTE: [...TODOS, 'notas:editar', 'observaciones:crear', 'asistencia:tomar', 'exportar', 'comunicados:publicar'],
+  ACUDIENTE: [...TODOS, 'pagos:ver'],
   ESTUDIANTE: TODOS,
 };
 

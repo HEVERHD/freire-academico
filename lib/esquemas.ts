@@ -136,3 +136,53 @@ export const CambioClaveSchema = z
   .strict()
   .refine((d) => d.nueva === d.confirmacion, { message: 'Las contraseñas no coinciden', path: ['confirmacion'] })
   .refine((d) => d.nueva !== d.actual, { message: 'La nueva debe ser distinta de la actual', path: ['nueva'] });
+
+/* ---------- Comunicados y notificaciones ---------- */
+export const ComunicadoSchema = z
+  .object({
+    titulo: z.string().trim().min(3, 'Mínimo 3 caracteres').max(120, 'Máximo 120 caracteres'),
+    cuerpo: z.string().trim().min(1, 'Escribe el mensaje').max(4000, 'Máximo 4000 caracteres'),
+    alcance: z.enum(['COLEGIO', 'CURSO']),
+    cursoId: z.uuid().optional(),
+    requiereConfirmacion: z.boolean(),
+  })
+  .strict()
+  .refine((d) => d.alcance === 'COLEGIO' || !!d.cursoId, { message: 'Elige el curso', path: ['cursoId'] });
+
+export const IdUuidSchema = z.object({ id: z.uuid() }).strict();
+export const EntrarDemoSchema = z.object({ rol: z.enum(['DIRECTIVO', 'DOCENTE', 'ACUDIENTE', 'ESTUDIANTE']) }).strict();
+
+/* ---------- Pagos ---------- */
+const pesosZ = z.coerce.number({ error: 'Debe ser un número' }).int('Sin decimales').min(0).max(100_000_000);
+export const ReglasPagoSchema = z
+  .object({
+    diaLimite: z.coerce.number().int().min(1).max(28),
+    mesInicio: z.coerce.number().int().min(1).max(12),
+    mesFin: z.coerce.number().int().min(1).max(12),
+    mensualidad: pesosZ,
+    matricula: pesosZ,
+    mesMatricula: z.coerce.number().int().min(1).max(12),
+    recargoTipo: z.enum(['NINGUNO', 'FIJO', 'PORCENTAJE']),
+    recargoValor: z.coerce.number().min(0).max(100_000_000),
+    descuentoHermanos: z.coerce.number().min(0).max(100),
+    descuentoProntoPago: z.coerce.number().min(0).max(100),
+    diaProntoPago: z.coerce.number().int().min(0).max(28),
+    diasRecordatorio: z.coerce.number().int().min(0).max(15),
+  })
+  .strict();
+
+export const TarifasSchema = z
+  .object({ tarifas: z.array(z.object({ grado: z.coerce.number().int().min(0).max(13), mensualidad: pesosZ, matricula: pesosZ.nullable() }).strict()).max(14) })
+  .strict();
+
+export const PagoSchema = z
+  .object({
+    cobroId: z.uuid(),
+    valor: pesosZ.refine((v) => v > 0, 'Debe ser mayor que 0'),
+    fecha: z.iso.date('Fecha inválida'),
+    medio: z.enum(['EFECTIVO', 'TRANSFERENCIA', 'NEQUI', 'DAVIPLATA', 'OTRO']),
+    referencia: z.string().trim().max(60).optional().default(''),
+  })
+  .strict();
+
+export const GenerarCobrosSchema = z.object({ anio: z.coerce.number().int().min(2020).max(2100) }).strict();
