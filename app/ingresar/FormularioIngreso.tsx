@@ -29,7 +29,7 @@ export function FormularioIngreso() {
   }
 
   return (
-    <form onSubmit={enviar} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+    <form onSubmit={enviar} className="space-y-4 rounded-2xl border border-carbon-200 bg-white p-6 shadow-sm">
       <label className="block">
         <span className="text-sm font-medium">Correo</span>
         <input
@@ -37,7 +37,7 @@ export function FormularioIngreso() {
           type="email"
           autoComplete="username"
           required
-          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 outline-none focus:border-marca focus:ring-2 focus:ring-marca/20"
+          className="mt-1 w-full rounded-lg border border-carbon-300 px-3 py-2 outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20"
         />
       </label>
       <label className="block">
@@ -48,18 +48,19 @@ export function FormularioIngreso() {
           autoComplete="current-password"
           required
           minLength={10}
-          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 outline-none focus:border-marca focus:ring-2 focus:ring-marca/20"
+          className="mt-1 w-full rounded-lg border border-carbon-300 px-3 py-2 outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20"
         />
       </label>
       {error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-acento">
+        <p role="alert" className="flex items-center gap-2 rounded-lg bg-marca-50 px-3 py-2 text-sm text-marca-800">
+          <span aria-hidden>⚠</span>
           {error}
         </p>
       ) : null}
       <button
         type="submit"
         disabled={enviando}
-        className="w-full rounded-lg bg-marca px-4 py-2.5 font-semibold text-white hover:bg-marca-oscuro disabled:opacity-60"
+        className="w-full rounded-lg bg-marca-600 px-4 py-2.5 font-semibold text-white transition hover:bg-marca-700 focus-visible:ring-2 focus-visible:ring-marca-600/40 focus-visible:outline-none disabled:opacity-60"
       >
         {enviando ? 'Ingresando…' : 'Ingresar'}
       </button>

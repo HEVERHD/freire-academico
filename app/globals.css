@@ -1,12 +1,68 @@
 @import "tailwindcss";
 
+/*
+ * Paleta del Centro de Enseñanza Freire, sacada del logo (escalas OKLCH 50–950).
+ * Color exacto del logo:  marca-600 #DB161E · dorado-300 #F7C601 · carbon-900 #3A3A3A · laurel-600 #448B2C
+ *
+ * Uso:
+ *   marca   → acciones principales, encabezados, elementos de marca (botón: 600, hover: 700)
+ *   carbon  → textos y neutros (texto: 900, secundario: 600 mínimo; 500 solo para texto grande)
+ *   dorado  → acentos y destacados (fondo 300 con texto carbon-950)
+ *   laurel  → éxito, "aprobado", confirmaciones
+ *   Error   → marca-700 sobre marca-50, siempre con ícono o texto (no solo color)
+ */
 @theme {
-  --color-marca: #0b6b3a; /* verde Freire */
-  --color-marca-oscuro: #084d2a;
-  --color-acento: #c8102e; /* rojo Freire */
+  --color-marca-50: #fef4f3;
+  --color-marca-100: #ffe6e3;
+  --color-marca-200: #ffcdc6;
+  --color-marca-300: #ffa69b;
+  --color-marca-400: #fe7367;
+  --color-marca-500: #f63c37;
+  --color-marca-600: #db161e;
+  --color-marca-700: #b20211;
+  --color-marca-800: #8f020c;
+  --color-marca-900: #730208;
+  --color-marca-950: #4b0103;
+
+  --color-dorado-50: #fcf7e7;
+  --color-dorado-100: #f8eccd;
+  --color-dorado-200: #f0d998;
+  --color-dorado-300: #f7c601;
+  --color-dorado-400: #c79f02;
+  --color-dorado-500: #aa8801;
+  --color-dorado-600: #8e7106;
+  --color-dorado-700: #725b03;
+  --color-dorado-800: #5b4803;
+  --color-dorado-900: #493800;
+  --color-dorado-950: #2e2300;
+
+  --color-carbon-50: #f8f7f4;
+  --color-carbon-100: #eeedea;
+  --color-carbon-200: #dcdbd8;
+  --color-carbon-300: #c2c1be;
+  --color-carbon-400: #a5a4a2;
+  --color-carbon-500: #8d8c89;
+  --color-carbon-600: #757472;
+  --color-carbon-700: #5e5d5b;
+  --color-carbon-800: #4b4a48;
+  --color-carbon-900: #3a3a3a;
+  --color-carbon-950: #252422;
+
+  --color-laurel-50: #f1faee;
+  --color-laurel-100: #e1f3dc;
+  --color-laurel-200: #c3e7b8;
+  --color-laurel-300: #9cd28c;
+  --color-laurel-400: #77b963;
+  --color-laurel-500: #59a143;
+  --color-laurel-600: #448b2c;
+  --color-laurel-700: #2f6f16;
+  --color-laurel-800: #23590e;
+  --color-laurel-900: #1a4609;
+  --color-laurel-950: #0a2d00;
+
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+  @apply bg-carbon-50 text-carbon-900 antialiased;
 }

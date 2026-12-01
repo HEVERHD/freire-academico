@@ -18,39 +18,62 @@ export default async function Panel() {
   const estudiantes = await listarEstudiantes(u);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold tracking-widest text-marca uppercase">Centro de Enseñanza Freire</p>
-          <h1 className="text-xl font-bold">Hola, {u.nombre}</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="rounded-full bg-marca/10 px-3 py-1 text-sm font-semibold text-marca">{NOMBRE_ROL[u.rol]}</span>
+    <div className="min-h-dvh">
+      <header className="border-b border-carbon-200 bg-white">
+        <div className="h-1.5 bg-marca-600" />
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <img src="/marca/logo-freire-512.png" alt="" width={44} height={44} className="h-11 w-11" />
+            <div className="leading-tight">
+              <p className="text-sm font-bold text-carbon-950">Centro de Enseñanza Freire</p>
+              <p className="text-xs text-carbon-600">Plataforma académica</p>
+            </div>
+          </div>
           <BotonSalir />
         </div>
       </header>
 
-      <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="font-semibold">Estudiantes</h2>
-        <p className="text-sm text-stone-500">{QUE_VE[u.rol]}</p>
-        {estudiantes.length === 0 ? (
-          <p className="mt-4 text-sm text-stone-500">No hay estudiantes para mostrar.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-stone-100">
-            {estudiantes.map((e) => (
-              <li key={e.id} className="flex items-center justify-between py-3">
-                <div>
-                  <p className="font-medium">
-                    {e.apellidos}, {e.nombres}
-                  </p>
-                  <p className="text-sm text-stone-500">{e.curso ?? 'Sin curso'}</p>
-                </div>
-                <code className="rounded bg-stone-100 px-2 py-1 text-sm">{e.codigo}</code>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+      <main className="mx-auto max-w-4xl px-4 py-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-carbon-950">Hola, {u.nombre}</h1>
+          <span className="rounded-full bg-dorado-300 px-3 py-1 text-xs font-bold tracking-wide text-carbon-950 uppercase">
+            {NOMBRE_ROL[u.rol]}
+          </span>
+        </div>
+
+        <section className="mt-6 overflow-hidden rounded-2xl border border-carbon-200 bg-white shadow-sm">
+          <div className="flex items-end justify-between gap-4 border-b border-carbon-100 px-5 py-4">
+            <div>
+              <h2 className="font-semibold text-carbon-950">Estudiantes</h2>
+              <p className="text-sm text-carbon-600">{QUE_VE[u.rol]}</p>
+            </div>
+            <span className="rounded-full bg-marca-50 px-2.5 py-0.5 text-sm font-semibold text-marca-700">{estudiantes.length}</span>
+          </div>
+          {estudiantes.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-carbon-600">No hay estudiantes para mostrar.</p>
+          ) : (
+            <ul className="divide-y divide-carbon-100">
+              {estudiantes.map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-4 px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-marca-100 text-sm font-bold text-marca-800">
+                      {e.nombres[0]}
+                      {e.apellidos[0]}
+                    </span>
+                    <div>
+                      <p className="font-medium text-carbon-950">
+                        {e.apellidos}, {e.nombres}
+                      </p>
+                      <p className="text-sm text-carbon-600">{e.curso ?? 'Sin curso'}</p>
+                    </div>
+                  </div>
+                  <code className="rounded-md bg-carbon-100 px-2 py-1 text-xs font-semibold text-carbon-800">{e.codigo}</code>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

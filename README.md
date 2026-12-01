@@ -37,6 +37,19 @@ No hay registro público: las cuentas las crea el colegio.
 - Gestión de usuarios desde el panel (hoy se crean con la semilla).
 - Ingreso de estudiantes con su código, además del correo.
 
+## Identidad visual
+
+El logo está en `public/marca/` en PNG de 512 y 1024 px; `app/icon.png` es el favicon. La paleta sale de los colores del logo y está definida en `app/globals.css` como escalas 50–950 de Tailwind:
+
+| Familia | Color del logo | Uso |
+|---|---|---|
+| `marca` (rojo) | `#DB161E` = `marca-600` | Botones principales (600, hover 700), franja superior, elementos de marca |
+| `dorado` (amarillo) | `#F7C601` = `dorado-300` | Acentos y etiquetas destacadas, con texto `carbon-950` |
+| `carbon` (gris) | `#3A3A3A` = `carbon-900` | Texto principal (900) y secundario (600 como mínimo), bordes y fondos |
+| `laurel` (verde) | `#448B2C` = `laurel-600` | Éxito, «aprobado», confirmaciones |
+
+Todas las combinaciones de texto que se usan cumplen contraste **WCAG AA**: blanco sobre `marca-600` da 5.1:1 y `carbon-600` sobre blanco da 4.7:1. Los errores van en `marca-700`/`800` sobre `marca-50` y siempre con ícono o texto, nunca solo con color, porque el rojo también es el color de marca.
+
 ## Stack
 
 | Capa | Tecnología |
