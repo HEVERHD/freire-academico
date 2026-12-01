@@ -1,8 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
 import { ROLES } from '@/lib/permisos.ts';
 import { CUENTAS_DEMO, modoDemo } from '@/lib/servidor/demo.ts';
 import { BotonesDemo } from './BotonesDemo.tsx';
@@ -58,7 +55,7 @@ const ROLES_LANDING = [
 const CONFIANZA: { icono: keyof typeof ICONOS; titulo: string; texto: string }[] = [
   { icono: 'escudo', titulo: 'Acceso por perfil', texto: 'Directivos, docentes, familias y estudiantes con permisos distintos.' },
   { icono: 'celular', titulo: 'Desde cualquier celular', texto: 'Se instala como una app, sin pasar por tiendas.' },
-  { icono: 'candado', titulo: 'Contraseñas cifradas', texto: 'Nadie, ni siquiera el colegio, puede ver tu contraseña.' },
+  { icono: 'candado', titulo: 'Claves protegidas', texto: 'Las contraseñas se guardan con hash seguro, nunca en texto legible.' },
   { icono: 'comunicados', titulo: 'Comunicación directa', texto: 'Avisos del colegio en el mismo lugar que las notas.' },
 ];
 
@@ -81,7 +78,6 @@ function fotosLocales(): string[] {
 const srcFoto = (base: string) => ({ src: `/fotos/${base}-1600.jpg`, srcSet: `/fotos/${base}-800.jpg 800w, /fotos/${base}-1600.jpg 1600w` });
 
 export default async function Ingresar() {
-  if (await usuarioDeHeaders(await headers())) redirect('/panel');
   const demo = modoDemo();
   const fotos = fotosLocales();
   const portada = fotos[0];
@@ -100,7 +96,15 @@ export default async function Ingresar() {
         <div aria-hidden className="absolute -top-24 -right-24 -z-10 h-80 w-80 rounded-full bg-dorado-300/30 blur-3xl" />
         <div aria-hidden className="absolute -bottom-32 -left-20 -z-10 h-96 w-96 rounded-full bg-marca-400/30 blur-3xl" />
 
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-20 sm:pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:pt-16 lg:pb-28">
+        <nav aria-label="Navegación principal" className="relative mx-auto flex max-w-6xl items-center justify-end gap-5 px-4 pt-5 text-sm font-semibold sm:pt-7">
+          <a href="#funciones" className="hidden text-white/85 transition hover:text-white sm:inline">La plataforma</a>
+          <a href="#perfiles" className="hidden text-white/85 transition hover:text-white sm:inline">Para la comunidad</a>
+          <a href="#seguridad" className="hidden text-white/85 transition hover:text-white md:inline">Seguridad</a>
+          <a href="/panel" className="hidden text-white/85 transition hover:text-white sm:inline">Mi panel</a>
+          <a href="#ingresar" className="rounded-full bg-white px-4 py-2 text-marca-700 shadow-sm transition hover:bg-dorado-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Ingresar</a>
+        </nav>
+
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-20 sm:pt-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:pt-12 lg:pb-28">
           <div className="animate-aparecer">
             <div className="flex items-center gap-3">
               <span className="grid h-16 w-16 place-items-center rounded-2xl bg-white shadow-lg shadow-marca-950/30 sm:h-20 sm:w-20">
@@ -175,16 +179,16 @@ export default async function Ingresar() {
       </section>
 
       {/* ═════════════ Cifras ═════════════ */}
-      <section className="mx-auto -mt-2 max-w-6xl px-4">
+      <section aria-label="Beneficios principales" className="mx-auto -mt-2 max-w-6xl px-4">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            ['1 clic', 'para los boletines de todo un curso'],
-            ['0', 'planillas en papel'],
-            ['24/7', 'notas disponibles para las familias'],
-            ['100 %', 'pensada para el celular'],
+            ['Seguimiento', 'notas y desempeño por periodo'],
+            ['Asistencia', 'registro ágil desde el celular'],
+            ['Boletines', 'listos para imprimir o guardar'],
+            ['Comunidad', 'información según cada perfil'],
           ].map(([n, t]) => (
-            <div key={t} className="rounded-2xl border border-carbon-200 bg-white p-4 text-center shadow-sm">
-              <dt className="text-2xl font-extrabold text-marca-600 sm:text-3xl">{n}</dt>
+            <div key={t} className="rounded-2xl border border-carbon-200 bg-white p-4 text-center shadow-sm sm:p-5">
+              <dt className="text-base font-extrabold text-marca-700 sm:text-lg">{n}</dt>
               <dd className="mt-1 text-xs text-carbon-600 sm:text-sm">{t}</dd>
             </div>
           ))}
@@ -192,7 +196,7 @@ export default async function Ingresar() {
       </section>
 
       {/* ═════════════ Funciones ═════════════ */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+      <section id="funciones" className="mx-auto max-w-6xl scroll-mt-8 px-4 py-16 sm:py-20">
         <p className="text-sm font-semibold tracking-[0.2em] text-marca-700 uppercase">Todo conectado</p>
         <h2 className="mt-2 max-w-2xl text-3xl font-extrabold tracking-tight text-carbon-950 sm:text-4xl">Lo que antes tomaba días, ahora toma minutos.</h2>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -248,7 +252,7 @@ export default async function Ingresar() {
       ) : null}
 
       {/* ═════════════ Para cada quien ═════════════ */}
-      <section className="bg-carbon-950 py-16 text-white sm:py-20">
+      <section id="perfiles" className="scroll-mt-8 bg-carbon-950 py-16 text-white sm:py-20">
         <div className="mx-auto max-w-6xl px-4">
           <p className="text-sm font-semibold tracking-[0.2em] text-dorado-300 uppercase">Para toda la comunidad</p>
           <h2 className="mt-2 max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">Cada quien ve lo que necesita.</h2>
@@ -272,7 +276,7 @@ export default async function Ingresar() {
       </section>
 
       {/* ═════════════ Confianza ═════════════ */}
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:py-20 lg:grid-cols-2">
+      <section id="seguridad" className="mx-auto grid max-w-6xl scroll-mt-8 items-center gap-10 px-4 py-16 sm:py-20 lg:grid-cols-2">
         <div>
           <p className="text-sm font-semibold tracking-[0.2em] text-marca-700 uppercase">Datos protegidos</p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-carbon-950 sm:text-4xl">La información de los estudiantes, en buenas manos.</h2>
