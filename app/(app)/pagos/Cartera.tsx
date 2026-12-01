@@ -29,6 +29,7 @@ export function AccionesCartera({ anio, sinCobros, mes }: { anio: number; sinCob
       <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
+          data-tour="pag-generar"
           disabled={pendiente}
           onClick={() => iniciar(async () => {
             const r = await accionGenerarCobros({ anio });
@@ -41,6 +42,7 @@ export function AccionesCartera({ anio, sinCobros, mes }: { anio: number; sinCob
         </button>
         <button
           type="button"
+          data-tour="pag-recordatorios"
           disabled={pendiente || sinCobros}
           onClick={() => {
             if (!confirm('¿Enviar recordatorio a las familias con pagos vencidos o por vencer?')) return;
@@ -53,7 +55,7 @@ export function AccionesCartera({ anio, sinCobros, mes }: { anio: number; sinCob
         >
           🔔 Enviar recordatorios
         </button>
-        <a href={`/api/exportar/cartera?anio=${anio}&mes=${mes}`} className={`${boton} border border-carbon-300 bg-white text-carbon-800 hover:bg-carbon-100`}>⤓ Excel</a>
+        <a data-tour="pag-excel" href={`/api/exportar/cartera?anio=${anio}&mes=${mes}`} className={`${boton} border border-carbon-300 bg-white text-carbon-800 hover:bg-carbon-100`}>⤓ Excel</a>
       </div>
       {mensaje ? <p role={mensaje.ok ? 'status' : 'alert'} className={`text-sm ${mensaje.ok ? 'text-laurel-800' : 'text-marca-800'}`}>{mensaje.ok ? '✓' : '⚠'} {mensaje.texto}</p> : null}
     </div>
@@ -80,7 +82,7 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
   return (
     <div className="mt-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div data-tour="pag-filtros" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {FILTROS.map((f) => (
             <button key={f.clave} type="button" onClick={() => setFiltro(f.clave)}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold ${filtro === f.clave ? 'bg-marca-600 text-white' : 'bg-white text-carbon-700 ring-1 ring-carbon-200'}`}>
@@ -93,7 +95,7 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
       </div>
       <ul className="divide-y divide-carbon-100 overflow-hidden rounded-2xl border border-carbon-200 bg-white shadow-sm">
         {visibles.length === 0 ? <li className="px-4 py-8 text-center text-sm text-carbon-600">Nada que mostrar con ese filtro.</li> : null}
-        {visibles.map((f) => {
+        {visibles.map((f, i) => {
           const c = f.cobro!;
           return (
             <li key={f.estudianteId} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -114,7 +116,7 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
                 <span className="text-sm font-bold text-carbon-900 tabular-nums">{c.estado === 'PAGADO' ? pesos(c.pagado) : pesos(c.saldo)}</span>
               </div>
               {c.estado !== 'PAGADO' ? (
-                <button type="button" onClick={() => setPagando(f)} className="rounded-lg bg-marca-600 px-3 py-2 text-xs font-semibold text-white hover:bg-marca-700">Registrar pago</button>
+                <button type="button" data-tour={i === 0 ? 'pag-registrar' : undefined} onClick={() => setPagando(f)} className="rounded-lg bg-marca-600 px-3 py-2 text-xs font-semibold text-white hover:bg-marca-700">Registrar pago</button>
               ) : (
                 <AnularUltimo cobro={c} />
               )}

@@ -88,7 +88,7 @@ export function Planilla(p: Props) {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div data-tour="nts-resumen" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Dato etiqueta="Promedio del curso" valor={<span className={tonoNota(promCurso, escala, niveles).texto}>{formatearNota(promCurso, escala)}</span>} />
         <Dato etiqueta="Aprobando" valor={`${conNota.length - reprobando} / ${p.estudiantes.length}`} />
         <Dato etiqueta="Por debajo" valor={<span className={reprobando ? 'text-marca-700' : ''}>{reprobando}</span>} />
@@ -99,17 +99,17 @@ export function Planilla(p: Props) {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-carbon-200 bg-white shadow-sm">
+      <div data-tour="nts-tabla" className="overflow-x-auto rounded-2xl border border-carbon-200 bg-white shadow-sm">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-carbon-50 text-left">
               <th className="sticky left-0 z-10 min-w-36 bg-carbon-50 px-3 py-3 sm:min-w-56 sm:px-4 font-semibold text-carbon-700">Estudiante</th>
-              {p.actividades.map((a) => (
-                <th key={a.id} className="min-w-24 border-l border-carbon-200 px-2 py-2 align-top">
+              {p.actividades.map((a, i) => (
+                <th key={a.id} data-tour={i === 0 ? 'nts-actividad' : undefined} className="min-w-24 border-l border-carbon-200 px-2 py-2 align-top">
                   <EncabezadoActividad actividad={a} editable={p.editable} onAviso={setAviso} />
                 </th>
               ))}
-              <th className="min-w-32 border-l border-carbon-200 bg-carbon-100 px-3 py-3 text-center font-semibold text-carbon-800">
+              <th data-tour="nts-promedio" className="min-w-32 border-l border-carbon-200 bg-carbon-100 px-3 py-3 text-center font-semibold text-carbon-800">
                 Nota {p.periodo.nombre.toLowerCase()}
               </th>
             </tr>
@@ -131,6 +131,7 @@ export function Planilla(p: Props) {
                     return (
                       <td key={a.id} className="border-l border-carbon-100 px-2 py-1.5 text-center">
                         <input
+                          data-tour={fila === 0 && col === 0 ? 'nts-celda' : undefined}
                           ref={(el) => { if (el) refs.current.set(k, el); else refs.current.delete(k); }}
                           aria-label={`Nota de ${e.nombres} ${e.apellidos} en ${a.nombre}`}
                           title={c?.error}
@@ -271,6 +272,7 @@ function NuevaActividad({ onCrear, pesoSugerido }: { onCrear: (d: { nombre: stri
   const [pendiente, iniciar] = useTransition();
   return (
     <form
+      data-tour="nts-nueva"
       className="flex flex-wrap items-end gap-3 rounded-2xl border border-dashed border-carbon-300 bg-white p-4"
       onSubmit={(ev) => {
         ev.preventDefault();

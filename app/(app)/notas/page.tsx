@@ -20,8 +20,8 @@ export default async function Notas() {
       />
       {filas.length === 0 ? <Vacio>No hay materias asignadas todavía.</Vacio> : null}
       <div className="space-y-6">
-        {[...porCurso.entries()].map(([curso, materias]) => (
-          <Tarjeta key={curso} className="p-5">
+        {[...porCurso.entries()].map(([curso, materias], i) => (
+          <Tarjeta key={curso} className="p-5" tour={i === 0 ? 'nts-curso' : undefined}>
             <h2 className="text-lg font-bold text-carbon-950">{curso}</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {materias.map((m) => (

@@ -18,6 +18,7 @@ export function Navegacion({ items }: { items: ItemNav[] }) {
           <Link
             key={i.href}
             href={i.href}
+            data-tour={`nav-${i.href}`}
             aria-current={activo ? 'page' : undefined}
             className={`border-b-2 px-3 py-3 text-sm font-semibold whitespace-nowrap transition ${
               activo ? 'border-marca-600 text-marca-700' : 'border-transparent text-carbon-600 hover:border-carbon-300 hover:text-carbon-900'

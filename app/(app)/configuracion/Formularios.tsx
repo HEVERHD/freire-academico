@@ -37,9 +37,9 @@ function useGuardar() {
   return { pendiente, mensaje, guardar };
 }
 
-function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion: string; children: React.ReactNode }) {
+function Seccion({ titulo, descripcion, tour, children }: { titulo: string; descripcion: string; tour?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm">
+    <section data-tour={tour} className="rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm">
       <h2 className="font-semibold text-carbon-950">{titulo}</h2>
       <p className="mb-4 text-sm text-carbon-600">{descripcion}</p>
       {children}
@@ -61,7 +61,7 @@ function Mensaje({ m }: { m: { ok: boolean; texto: string } | null }) {
 export function FormColegio({ cfg }: { cfg: Config }) {
   const { pendiente, mensaje, guardar } = useGuardar();
   return (
-    <Seccion titulo="Colegio y escala de notas" descripcion="Nombre, año lectivo, escala (por ejemplo 1.0–5.0 o 0–10) y nota para aprobar.">
+    <Seccion tour="cfg-colegio" titulo="Colegio y escala de notas" descripcion="Nombre, año lectivo, escala (por ejemplo 1.0–5.0 o 0–10) y nota para aprobar.">
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -100,7 +100,7 @@ export function FormPeriodos({ periodos }: { periodos: PeriodoPeso[] }) {
   const suma = redondear(filas.reduce((s, f) => s + (Number(f.peso) || 0), 0), 2);
   const cambiar = (i: number, k: 'nombre' | 'peso', v: string) => setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, [k]: v } : f)));
   return (
-    <Seccion titulo="Periodos" descripcion="Cuántos periodos tiene el año y cuánto pesa cada uno en la nota final. Al cerrar un periodo, los docentes ya no pueden cambiar sus notas.">
+    <Seccion tour="cfg-periodos" titulo="Periodos" descripcion="Cuántos periodos tiene el año y cuánto pesa cada uno en la nota final. Al cerrar un periodo, los docentes ya no pueden cambiar sus notas.">
       <ul className="space-y-2">
         {filas.map((f, i) => {
           const guardado = periodos.find((p) => p.numero === f.numero);
@@ -114,6 +114,7 @@ export function FormPeriodos({ periodos }: { periodos: PeriodoPeso[] }) {
               {guardado ? (
                 <button
                   type="button"
+                  data-tour={i === 0 ? 'cfg-cerrar' : undefined}
                   disabled={pendiente}
                   onClick={() => guardar(() => accionCierrePeriodo({ id: guardado.id, cerrado: !guardado.cerrado }), guardado.cerrado ? 'Periodo abierto.' : 'Periodo cerrado.')}
                   className={`w-28 rounded-lg px-2 py-2 text-xs font-semibold ${guardado.cerrado ? 'bg-carbon-900 text-white' : 'border border-carbon-300 text-carbon-800 hover:bg-carbon-100'}`}
@@ -153,7 +154,7 @@ export function FormNiveles({ niveles, escala }: { niveles: Nivel[]; escala: Esc
   const [filas, setFilas] = useState(niveles.map((n) => ({ nombre: n.nombre, desde: String(n.desde), hasta: String(n.hasta) })));
   const cambiar = (i: number, k: 'nombre' | 'desde' | 'hasta', v: string) => setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, [k]: v } : f)));
   return (
-    <Seccion titulo="Niveles de desempeño" descripcion={`Rangos que deben cubrir toda la escala (${escala.minima} – ${escala.maxima}) sin huecos.`}>
+    <Seccion tour="cfg-niveles" titulo="Niveles de desempeño" descripcion={`Rangos que deben cubrir toda la escala (${escala.minima} – ${escala.maxima}) sin huecos.`}>
       <ul className="space-y-2">
         {filas.map((f, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
@@ -179,7 +180,7 @@ export function FormNiveles({ niveles, escala }: { niveles: Nivel[]; escala: Esc
 export function FormMaterias({ materias }: { materias: Config['materias'] }) {
   const { pendiente, mensaje, guardar } = useGuardar();
   return (
-    <Seccion titulo="Materias" descripcion="Las materias inactivas no se pueden asignar, pero conservan sus notas.">
+    <Seccion tour="cfg-materias" titulo="Materias" descripcion="Las materias inactivas no se pueden asignar, pero conservan sus notas.">
       <ul className="flex flex-wrap gap-2">
         {materias.map((m) => (
           <li key={m.id}>
@@ -218,7 +219,7 @@ export function FormMaterias({ materias }: { materias: Config['materias'] }) {
 export function FormCursos({ cursos }: { cursos: { id: string; nombre: string; grado: number; estudiantes: number }[] }) {
   const { pendiente, mensaje, guardar } = useGuardar();
   return (
-    <Seccion titulo="Cursos del año" descripcion="Grupos del año lectivo actual.">
+    <Seccion tour="cfg-cursos" titulo="Cursos del año" descripcion="Grupos del año lectivo actual.">
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {cursos.map((c) => (
           <li key={c.id} className="rounded-xl border border-carbon-200 px-3 py-2">
@@ -261,7 +262,7 @@ export function FormAsignaciones({
   const { pendiente, mensaje, guardar } = useGuardar();
   const porDocente = Map.groupBy(asignaciones, (a) => a.docente);
   return (
-    <section className="rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm lg:col-span-2">
+    <section data-tour="cfg-docentes" className="rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm lg:col-span-2">
       <h2 className="font-semibold text-carbon-950">Asignación de docentes</h2>
       <p className="mb-4 text-sm text-carbon-600">Qué materia dicta cada docente en cada curso. Solo verá y calificará lo que tenga asignado.</p>
       <form

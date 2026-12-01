@@ -5,6 +5,7 @@ import { NOMBRE_ROL, puede, type Usuario } from '@/lib/permisos.ts';
 import { contarNoLeidas } from '@/lib/servidor/notificaciones.ts';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
 import { BotonSalir } from './_ui/BotonSalir.tsx';
+import { BotonAyuda, Recorrido } from './_ui/Recorrido.tsx';
 import { Navegacion, type ItemNav } from './_ui/Navegacion.tsx';
 
 function itemsPara(u: Usuario): ItemNav[] {
@@ -35,7 +36,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
               <img src="/marca/logo-freire-512.png" alt="" width={44} height={44} className="h-10 w-10 sm:h-11 sm:w-11" />
               <div className="leading-tight">
                 <p className="text-sm font-bold text-carbon-950"><span className="sm:hidden">C. E. Freire</span><span className="hidden sm:inline">Centro de Enseñanza Freire</span></p>
-                <p className="text-xs text-carbon-600">Plataforma académica</p>
+                <p className="hidden text-xs text-carbon-600 sm:block">Plataforma académica</p>
               </div>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
@@ -46,6 +47,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
               <span className="rounded-full bg-marca-50 px-2 py-0.5 text-[11px] font-bold tracking-wide text-marca-700 uppercase sm:hidden">{NOMBRE_ROL[u.rol]}</span>
               <Link
                 href="/notificaciones"
+                data-tour="campana"
                 aria-label={sinLeer ? `Notificaciones: ${sinLeer} sin leer` : 'Notificaciones'}
                 className="relative grid h-9 w-9 place-items-center rounded-lg border border-carbon-300 text-carbon-700 hover:bg-carbon-100"
               >
@@ -59,13 +61,15 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
                   </span>
                 ) : null}
               </Link>
-              <BotonSalir />
+              <BotonAyuda />
+              <BotonSalir nombre={u.nombre} />
             </div>
           </div>
           <Navegacion items={itemsPara(u)} />
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">{children}</main>
+      <Recorrido rol={u.rol} nombre={u.nombre} usuarioId={u.id} />
     </div>
   );
 }

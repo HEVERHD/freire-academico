@@ -23,9 +23,9 @@ export default async function Notificaciones() {
   const sinLeer = lista.filter((n) => !n.leida).length;
   return (
     <div className="mx-auto max-w-3xl">
-      <EncabezadoPagina titulo="Notificaciones" subtitulo={sinLeer ? `${sinLeer} sin leer` : 'Estás al día.'} acciones={sinLeer ? <MarcarTodas /> : null} />
+      <EncabezadoPagina titulo="Notificaciones" subtitulo={sinLeer ? `${sinLeer} sin leer` : 'Estás al día.'} acciones={sinLeer ? <span data-tour="ntf-marcar"><MarcarTodas /></span> : null} />
       {lista.length === 0 ? <Vacio>No tienes notificaciones.</Vacio> : null}
-      <ul className="space-y-2">
+      <ul data-tour="ntf-lista" className="space-y-2">
         {lista.map((n) => {
           const t = ICONO[n.tipo];
           const contenido = (

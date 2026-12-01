@@ -36,6 +36,7 @@ export default async function PaginaPlanilla({
         subtitulo={`Escala ${datos.cfg.escala.minima} – ${datos.cfg.escala.maxima} · aprueba con ${datos.cfg.escala.aprobatoria}`}
         acciones={
           <a
+            data-tour="nts-excel"
             href={`/api/exportar/planilla?curso=${cursoId}&materia=${materiaId}&periodo=${datos.periodo.id}`}
             className="inline-flex items-center gap-2 rounded-lg border border-carbon-300 bg-white px-4 py-2 text-sm font-semibold text-carbon-800 hover:bg-carbon-100"
           >
@@ -43,7 +44,7 @@ export default async function PaginaPlanilla({
           </a>
         }
       />
-      <nav className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Periodos">
+      <nav data-tour="nts-periodos" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Periodos">
         {datos.cfg.periodos.map((p) => {
           const activo = p.id === datos.periodo.id;
           return (

@@ -44,7 +44,7 @@ export function TomarLista({ cursoId, fecha, hoy, estudiantes }: Props) {
   return (
     <div className="pb-28">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <label className="text-sm">
+        <label data-tour="ast-fecha" className="text-sm">
           <span className="block text-xs font-semibold text-carbon-700">Fecha</span>
           <input
             type="date"
@@ -54,7 +54,7 @@ export function TomarLista({ cursoId, fecha, hoy, estudiantes }: Props) {
             className="mt-1 rounded-lg border border-carbon-300 bg-white px-3 py-2"
           />
         </label>
-        <div className="flex flex-wrap gap-2 text-xs font-semibold">
+        <div data-tour="ast-conteo" className="flex flex-wrap gap-2 text-xs font-semibold">
           {conteo.map(({ s, n }) => (
             <span key={s} className={`rounded-full bg-white px-3 py-1 ring-1 ring-carbon-200 ${INFO_ESTADO[s].clase}`}>{INFO_ESTADO[s].nombre}: {n}</span>
           ))}
@@ -63,7 +63,7 @@ export function TomarLista({ cursoId, fecha, hoy, estudiantes }: Props) {
       {yaTomada ? <p className="mb-4 rounded-xl bg-laurel-50 px-4 py-2 text-sm text-laurel-800">✓ Ya hay asistencia registrada para este día. Puedes corregirla y guardar de nuevo.</p> : null}
 
       <ul className="divide-y divide-carbon-100 overflow-hidden rounded-2xl border border-carbon-200 bg-white shadow-sm">
-        {estudiantes.map((e) => {
+        {estudiantes.map((e, i) => {
           const actual = estados[e.id];
           return (
             <li key={e.id} className="px-4 py-3">
@@ -75,7 +75,7 @@ export function TomarLista({ cursoId, fecha, hoy, estudiantes }: Props) {
                     {e.resumen.ausencias ? <span className="font-semibold text-marca-700"> · {e.resumen.ausencias} faltas</span> : null}
                   </p>
                 </div>
-                <div role="radiogroup" aria-label={`Asistencia de ${e.nombres}`} className="flex gap-1.5">
+                <div role="radiogroup" data-tour={i === 0 ? 'ast-estados' : undefined} aria-label={`Asistencia de ${e.nombres}`} className="flex gap-1.5">
                   {ESTADOS_ASISTENCIA.map((s) => (
                     <button
                       key={s}
@@ -110,7 +110,7 @@ export function TomarLista({ cursoId, fecha, hoy, estudiantes }: Props) {
       </ul>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-carbon-200 bg-white/95 px-4 py-3 backdrop-blur" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+        <div data-tour="ast-guardar" className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           {mensaje ? (
             <p role={mensaje.ok ? 'status' : 'alert'} className={`text-sm font-medium ${mensaje.ok ? 'text-laurel-800' : 'text-marca-800'}`}>{mensaje.ok ? '✓' : '⚠'} {mensaje.texto}</p>
           ) : (

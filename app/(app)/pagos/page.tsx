@@ -44,7 +44,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
         subtitulo={`Se paga hasta el día ${d.reglas!.diaLimite} de cada mes. La mora no bloquea boletines ni el acceso.`}
         acciones={<AccionesCartera anio={anio} sinCobros={r.cobrosGenerados === 0} mes={mes} />}
       />
-      <nav className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Meses">
+      <nav data-tour="pag-meses" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Meses">
         {meses.map((x) => (
           <Link
             key={x}
@@ -56,7 +56,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
           </Link>
         ))}
       </nav>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div data-tour="pag-metricas" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Metrica etiqueta={`Recaudado · ${etiqueta}`} valor={pesos(r.recaudadoMes)} acento="laurel" />
         <Metrica etiqueta="Por cobrar del mes" valor={pesos(r.porCobrarMes)} acento="dorado" />
         <Metrica etiqueta="Al día" valor={`${r.alDia} / ${r.total}`} detalle={r.total ? `${Math.round((r.alDia / r.total) * 100)} % de las familias` : undefined} acento="carbon" />
@@ -81,7 +81,7 @@ async function EstadoCuenta() {
     <div className="mx-auto max-w-3xl">
       <EncabezadoPagina titulo="Pagos" subtitulo="Estado de cuenta de tus estudiantes." />
       {!r ? <Vacio>El colegio aún no ha configurado los pagos.</Vacio> : (
-        <Tarjeta className="mb-6 p-4 text-sm text-carbon-800 sm:p-5">
+        <Tarjeta className="mb-6 p-4 text-sm text-carbon-800 sm:p-5" tour="pag-reglas">
           <p>📅 La mensualidad se paga hasta el <b>día {r.diaLimite}</b> de cada mes.</p>
           {r.descuentoProntoPago > 0 ? <p className="mt-1">✨ Si pagas hasta el día {r.diaProntoPago}, tienes {r.descuentoProntoPago} % de descuento.</p> : null}
           {r.recargoTipo !== 'NINGUNO' ? <p className="mt-1">⚠ Después del día {r.diaLimite} se suma un recargo de {r.recargoTipo === 'FIJO' ? pesos(r.recargoValor) : `${r.recargoValor} %`}.</p> : null}
@@ -89,8 +89,8 @@ async function EstadoCuenta() {
         </Tarjeta>
       )}
       <div className="space-y-6">
-        {d.hijos.map((h) => (
-          <Tarjeta key={h.id} className="overflow-hidden">
+        {d.hijos.map((h, i) => (
+          <Tarjeta key={h.id} className="overflow-hidden" tour={i === 0 ? 'pag-hijo' : undefined}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-carbon-100 px-4 py-4 sm:px-5">
               <div>
                 <p className="text-lg font-bold text-carbon-950">{h.nombre}</p>

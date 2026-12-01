@@ -66,7 +66,7 @@ export function GestionUsuarios({ yo, usuarios, estudiantes, cursos }: Datos & {
   const [pestana, setPestana] = useState<'cuentas' | 'estudiantes'>('cuentas');
   return (
     <div>
-      <div className="mb-5 inline-flex rounded-xl bg-carbon-100 p-1">
+      <div data-tour="usr-pestanas" className="mb-5 inline-flex rounded-xl bg-carbon-100 p-1">
         {(['cuentas', 'estudiantes'] as const).map((p) => (
           <button
             key={p}
@@ -103,6 +103,7 @@ function Cuentas({ yo, usuarios, estudiantes }: { yo: string; usuarios: Datos['u
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <form
+        data-tour="usr-nueva"
         className="h-fit space-y-3 rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm"
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -133,7 +134,7 @@ function Cuentas({ yo, usuarios, estudiantes }: { yo: string; usuarios: Datos['u
       </form>
 
       <div className="lg:col-span-2">
-        <div className="mb-3 flex flex-wrap gap-2">
+        <div data-tour="usr-buscar" className="mb-3 flex flex-wrap gap-2">
           <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por nombre o correo" aria-label="Buscar" className={`${campo} max-w-xs flex-1`} />
           <select value={filtro} onChange={(e) => setFiltro(e.target.value as Rol | 'TODOS')} aria-label="Filtrar por rol" className={`${campo} w-auto`}>
             <option value="TODOS">Todos los roles</option>
@@ -154,7 +155,7 @@ function Cuentas({ yo, usuarios, estudiantes }: { yo: string; usuarios: Datos['u
                   </div>
                 </div>
                 {x.id !== yo ? (
-                  <div className="flex gap-2">
+                  <div data-tour="usr-acciones" className="flex gap-2">
                     <button type="button" disabled={pendiente} className={secundario}
                       onClick={() => { if (confirm(`¿Generar una contraseña temporal nueva para ${x.nombre}? Se cerrarán sus sesiones.`)) ejecutar(() => accionRestablecerClave({ id: x.id }), (d) => { setClave({ email: x.email, clave: d.claveTemporal }); return 'Contraseña restablecida.'; }); }}>
                       Restablecer contraseña
@@ -186,7 +187,7 @@ function VinculosAcudiente({ acudienteId, acudidos, estudiantes }: { acudienteId
   const { pendiente, mensaje, ejecutar } = useAccion();
   const libres = estudiantes.filter((e) => !acudidos.some((a) => a.id === e.id));
   return (
-    <div className="mt-3 rounded-xl bg-carbon-50 p-3">
+    <div data-tour="usr-vincular" className="mt-3 rounded-xl bg-carbon-50 p-3">
       <p className="text-xs font-semibold text-carbon-700">Estudiantes a cargo</p>
       {acudidos.length === 0 ? <p className="mt-1 text-xs text-carbon-600">Ninguno todavía.</p> : null}
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
@@ -229,6 +230,7 @@ function Estudiantes({ usuarios, estudiantes, cursos }: { usuarios: Datos['usuar
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <form
+        data-tour="usr-matricular"
         className="h-fit space-y-3 rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm"
         onSubmit={(ev) => {
           ev.preventDefault();

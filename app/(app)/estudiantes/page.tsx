@@ -22,7 +22,7 @@ export default async function Estudiantes() {
       {lista.length === 0 ? <Vacio>No hay estudiantes para mostrar.</Vacio> : null}
       <div className="grid gap-6 lg:grid-cols-2">
         {cursos.map((curso) => (
-          <Tarjeta key={curso} className="overflow-hidden">
+          <Tarjeta key={curso} className="overflow-hidden" tour={curso === cursos[0] ? 'est-curso' : undefined}>
             <div className="flex items-center justify-between border-b border-carbon-100 px-5 py-3">
               <h2 className="font-bold text-carbon-950">{curso}</h2>
               <span className="text-sm text-carbon-600">{porCurso.get(curso)!.length} estudiantes</span>

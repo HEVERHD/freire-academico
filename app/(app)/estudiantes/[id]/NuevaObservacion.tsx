@@ -11,6 +11,7 @@ export function NuevaObservacion({ estudianteId }: { estudianteId: string }) {
   const [pendiente, iniciar] = useTransition();
   return (
     <form
+      data-tour="fic-nueva-obs"
       className="space-y-3 rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm"
       onSubmit={(ev) => {
         ev.preventDefault();

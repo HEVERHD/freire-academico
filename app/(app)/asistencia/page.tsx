@@ -16,7 +16,7 @@ export default async function Asistencia() {
     <>
       <EncabezadoPagina titulo="Asistencia" subtitulo={`Hoy es ${hoy}. Elige el curso para pasar lista.`} />
       {cursos.length === 0 ? <Vacio>No tienes cursos asignados.</Vacio> : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-tour="ast-cursos" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cursos.map((c) => (
           <Link key={c.id} href={`/asistencia/${c.id}`} className="group">
             <Tarjeta className="flex items-center justify-between gap-3 p-5 transition group-hover:border-marca-300 group-hover:shadow-md">

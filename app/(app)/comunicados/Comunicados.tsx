@@ -15,6 +15,7 @@ export function NuevoComunicado({ cursos, puedeColegio }: { cursos: { id: string
   const [pendiente, iniciar] = useTransition();
   return (
     <form
+      data-tour="com-nuevo"
       className="space-y-3 rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm lg:sticky lg:top-36"
       onSubmit={(ev) => {
         ev.preventDefault();
@@ -37,7 +38,7 @@ export function NuevoComunicado({ cursos, puedeColegio }: { cursos: { id: string
     >
       <h2 className="font-semibold text-carbon-950">Nuevo comunicado</h2>
       {puedeColegio ? (
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-carbon-100 p-1 text-sm font-semibold">
+        <div data-tour="com-alcance" className="grid grid-cols-2 gap-1 rounded-lg bg-carbon-100 p-1 text-sm font-semibold">
           {(['COLEGIO', 'CURSO'] as const).map((a) => (
             <button key={a} type="button" onClick={() => setAlcance(a)} className={`rounded-md py-1.5 ${alcance === a ? 'bg-white text-carbon-950 shadow-sm' : 'text-carbon-600'}`}>
               {a === 'COLEGIO' ? 'Todo el colegio' : 'Un curso'}
@@ -56,7 +57,7 @@ export function NuevoComunicado({ cursos, puedeColegio }: { cursos: { id: string
         <span className="text-xs font-semibold text-carbon-700">Mensaje</span>
         <textarea name="cuerpo" required maxLength={4000} rows={5} className={campo} />
       </label>
-      <label className="flex items-center gap-2 text-sm text-carbon-800">
+      <label data-tour="com-confirmacion" className="flex items-center gap-2 text-sm text-carbon-800">
         <input type="checkbox" name="confirmacion" defaultChecked className="h-4 w-4 accent-marca-600" />
         Pedir confirmación de lectura
       </label>
@@ -77,7 +78,7 @@ export function TarjetaComunicado({ c, puedeBorrar, esFamilia }: { c: Comunicado
   // La confirmación de lectura es de las familias (acudientes y estudiantes), no del personal.
   const porConfirmar = esFamilia && c.requiereConfirmacion && !c.leidoPorMi;
   return (
-    <article id={c.id} className={`scroll-mt-40 rounded-2xl border bg-white p-4 shadow-sm sm:p-5 ${porConfirmar ? 'border-dorado-300 ring-2 ring-dorado-200' : 'border-carbon-200'}`}>
+    <article id={c.id} data-tour="com-tarjeta" className={`scroll-mt-40 rounded-2xl border bg-white p-4 shadow-sm sm:p-5 ${porConfirmar ? 'border-dorado-300 ring-2 ring-dorado-200' : 'border-carbon-200'}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className={`rounded-full px-2.5 py-0.5 font-semibold ${c.alcance === 'COLEGIO' ? 'bg-marca-50 text-marca-800 ring-1 ring-marca-200' : 'bg-carbon-100 text-carbon-800'}`}>
           {c.alcance === 'COLEGIO' ? 'Todo el colegio' : c.curso}
@@ -88,7 +89,7 @@ export function TarjetaComunicado({ c, puedeBorrar, esFamilia }: { c: Comunicado
       <p className="mt-1 text-sm whitespace-pre-line text-carbon-800">{c.cuerpo}</p>
 
       {e ? (
-        <div className="mt-4 rounded-xl bg-carbon-50 p-3">
+        <div data-tour="com-lecturas" className="mt-4 rounded-xl bg-carbon-50 p-3">
           <div className="flex items-center justify-between text-sm">
             <span className="font-semibold text-carbon-900">{e.leidos} de {e.total} familias leyeron</span>
             <span className="font-bold text-carbon-700 tabular-nums">{pct} %</span>
@@ -109,6 +110,7 @@ export function TarjetaComunicado({ c, puedeBorrar, esFamilia }: { c: Comunicado
         {porConfirmar ? (
           <button
             type="button"
+            data-tour="com-confirmar"
             disabled={pendiente}
             onClick={() => iniciar(async () => { const r = await accionConfirmarLectura({ id: c.id }); if (r.ok) router.refresh(); else setError(r.error); })}
             className="rounded-lg bg-marca-600 px-4 py-2 text-sm font-semibold text-white hover:bg-marca-700 disabled:opacity-60"

@@ -25,7 +25,7 @@ export function FormPagos({ reglas, tarifas, grados }: { reglas: ReglasPago | nu
   }));
 
   return (
-    <section id="pagos" className="scroll-mt-36 rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm lg:col-span-2">
+    <section id="pagos" data-tour="cfg-pagos" className="scroll-mt-36 rounded-2xl border border-carbon-200 bg-white p-5 shadow-sm lg:col-span-2">
       <h2 className="font-semibold text-carbon-950">Pagos y mensualidades</h2>
       <p className="mb-4 text-sm text-carbon-600">Día límite, valores, recargo por mora y descuentos. Los cambios aplican a los cobros que se generen después.</p>
       <form

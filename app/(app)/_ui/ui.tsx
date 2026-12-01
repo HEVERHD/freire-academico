@@ -4,8 +4,8 @@ import { nombreNivel, tonoNota } from '@/lib/formato.ts';
 
 /* Piezas visuales compartidas (componentes de servidor). */
 
-export function Tarjeta({ className = '', children }: { className?: string; children: React.ReactNode }) {
-  return <section className={`rounded-2xl border border-carbon-200 bg-white shadow-sm ${className}`}>{children}</section>;
+export function Tarjeta({ className = '', tour, children }: { className?: string; tour?: string; children: React.ReactNode }) {
+  return <section data-tour={tour} className={`rounded-2xl border border-carbon-200 bg-white shadow-sm ${className}`}>{children}</section>;
 }
 
 export function EncabezadoPagina({ titulo, subtitulo, acciones, volver }: { titulo: React.ReactNode; subtitulo?: React.ReactNode; acciones?: React.ReactNode; volver?: { href: string; texto: string } }) {

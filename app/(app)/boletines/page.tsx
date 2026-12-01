@@ -18,14 +18,14 @@ export default async function Boletines() {
       <>
         <EncabezadoPagina titulo="Boletines" subtitulo="Genera los boletines de todo un curso con un clic. Se abren listos para imprimir o guardar en PDF." />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {d.cursos.map((c) => (
-            <Tarjeta key={c.id} className="p-5">
+          {d.cursos.map((c, i) => (
+            <Tarjeta key={c.id} className="p-5" tour={i === 0 ? 'bol-curso' : undefined}>
               <div className="flex items-baseline justify-between">
                 <h2 className="text-lg font-bold text-carbon-950">{c.nombre}</h2>
                 <span className="text-sm text-carbon-600">{c.estudiantes} estudiantes</span>
               </div>
-              <a href={`/api/exportar/curso?curso=${c.id}`} className="mt-1 inline-block text-sm font-semibold text-marca-700 hover:underline">⤓ Consolidado en Excel</a>
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <a data-tour={i === 0 ? 'bol-excel' : undefined} href={`/api/exportar/curso?curso=${c.id}`} className="mt-1 inline-block text-sm font-semibold text-marca-700 hover:underline">⤓ Consolidado en Excel</a>
+              <div data-tour={i === 0 ? 'bol-periodos' : undefined} className="mt-4 grid grid-cols-2 gap-2">
                 {d.cfg.periodos.map((p) => (
                   <Link
                     key={p.id}
@@ -52,8 +52,8 @@ export default async function Boletines() {
       <EncabezadoPagina titulo="Boletines" subtitulo="Consulta e imprime los boletines de cada periodo." />
       {estudiantes.length === 0 ? <Vacio>No hay estudiantes para mostrar.</Vacio> : null}
       <div className="grid gap-4 md:grid-cols-2">
-        {estudiantes.map((e) => (
-          <Tarjeta key={e.id} className="p-5">
+        {estudiantes.map((e, i) => (
+          <Tarjeta key={e.id} className="p-5" tour={i === 0 ? 'bol-estudiante' : undefined}>
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-marca-100 text-sm font-bold text-marca-800">{iniciales(e.nombres, e.apellidos)}</span>
               <div>
@@ -61,7 +61,7 @@ export default async function Boletines() {
                 <p className="text-sm text-carbon-600">{e.curso}</p>
               </div>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div data-tour={i === 0 ? 'bol-periodos' : undefined} className="mt-4 grid grid-cols-2 gap-2">
               {cfg.periodos.map((p) => (
                 <Link
                   key={p.id}

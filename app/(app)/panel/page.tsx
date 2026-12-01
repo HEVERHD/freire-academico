@@ -66,7 +66,7 @@ async function Directivo({ u }: { u: Usuario }) {
         subtitulo={`Año lectivo ${d.cfg.anioLectivo}${d.periodo ? ` · ${d.periodo.nombre} en curso` : ''}`}
         acciones={<BotonEnlace href="/boletines">Generar boletines</BotonEnlace>}
       />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div data-tour="metricas" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Metrica etiqueta="Estudiantes" valor={d.totales.estudiantes} detalle={`${d.totales.cursos} cursos · ${d.totales.docentes} docentes`} acento="carbon" />
         <Metrica etiqueta="Promedio general" valor={formatearNota(d.totales.promedio, escala)} detalle={`Escala ${escala.minima} – ${escala.maxima}`} acento="laurel" />
         <Metrica etiqueta="Asistencia" valor={pct(d.asistencia.general)} detalle={`Últimos 30 días · ${d.asistencia.ausentesHoy} ausentes hoy`} acento="dorado" />
@@ -121,7 +121,7 @@ async function Directivo({ u }: { u: Usuario }) {
         </Tarjeta>
       </div>
 
-      <Tarjeta className="mt-6">
+      <Tarjeta className="mt-6" tour="alerta">
         <div className="flex items-center justify-between gap-3 border-b border-carbon-100 px-4 py-4 sm:px-5">
           <div>
             <h2 className="font-semibold text-carbon-950">Alerta temprana</h2>
@@ -161,12 +161,12 @@ async function Docente({ u }: { u: Usuario }) {
       <EncabezadoPagina
         titulo={`Hola, ${primerNombre(u.nombre)}`}
         subtitulo={d.periodo ? `${d.periodo.nombre}${d.periodo.cerrado ? ' (cerrado)' : ' en curso'} · tus cursos y materias` : 'Tus cursos y materias'}
-        acciones={<BotonEnlace href="/asistencia">Tomar asistencia</BotonEnlace>}
+        acciones={<span data-tour="tomar-asistencia"><BotonEnlace href="/asistencia">Tomar asistencia</BotonEnlace></span>}
       />
       {d.asignaciones.length === 0 ? (
         <Vacio>Todavía no tienes materias asignadas. La coordinación las asigna en Configuración.</Vacio>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div data-tour="materias" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {d.asignaciones.map((a) => (
             <Link key={`${a.cursoId}-${a.materiaId}`} href={`/notas/${a.cursoId}/${a.materiaId}`} className="group">
               <Tarjeta className="flex h-full flex-col p-5 transition group-hover:border-marca-300 group-hover:shadow-md">
@@ -204,10 +204,10 @@ async function Familia({ u }: { u: Usuario }) {
       <EncabezadoPagina titulo={`Hola, ${primerNombre(u.nombre)}`} subtitulo={u.rol === 'ACUDIENTE' ? 'Así van tus estudiantes este año.' : 'Así vas este año.'} />
       {d.hijos.length === 0 ? <Vacio>No hay estudiantes vinculados a tu cuenta. Comunícate con el colegio.</Vacio> : null}
       <div className="space-y-6">
-        {d.hijos.map((h) => {
+        {d.hijos.map((h, i) => {
           const a = h.asistencia.resumen;
           return (
-            <Tarjeta key={h.id} className="overflow-hidden">
+            <Tarjeta key={h.id} className="overflow-hidden" tour={i === 0 ? 'hijo' : undefined}>
               <div className="border-b border-carbon-100 px-4 py-4 sm:px-5">
                 <div className="flex items-center gap-4">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-marca-600 text-lg font-bold text-white">{iniciales(h.nombres, h.apellidos)}</span>

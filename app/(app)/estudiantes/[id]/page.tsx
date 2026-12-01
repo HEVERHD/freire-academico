@@ -31,7 +31,7 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
         ← {familia ? 'Inicio' : 'Estudiantes'}
       </Link>
 
-      <Tarjeta className="mb-6 p-4 sm:p-5">
+      <Tarjeta className="mb-6 p-4 sm:p-5" tour="fic-resumen">
         <div className="flex flex-wrap items-center gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-marca-600 text-xl font-bold text-white">{iniciales(e.nombres, e.apellidos)}</span>
           <div className="min-w-0 flex-1">
@@ -50,14 +50,14 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
             </div>
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div data-tour="fic-boletin" className="mt-4 flex flex-wrap gap-2">
           <BotonEnlace href={`/boletin/${e.id}${actual ? `?periodo=${actual.id}` : ''}`}>Ver boletín</BotonEnlace>
         </div>
       </Tarjeta>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <Tarjeta className="p-4 sm:p-5">
+          <Tarjeta className="p-4 sm:p-5" tour="fic-evolucion">
             <h2 className="font-semibold text-carbon-950">Evolución por periodo</h2>
             <p className="mb-3 text-sm text-carbon-600">Promedio general en cada periodo{u.rol === 'DOCENTE' ? ' (tus materias)' : ''}.</p>
             {f.calificaciones.materias.length ? (
@@ -67,7 +67,7 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
             )}
           </Tarjeta>
 
-          <Tarjeta className="overflow-hidden">
+          <Tarjeta className="overflow-hidden" tour="fic-calificaciones">
             <div className="border-b border-carbon-100 px-4 py-4 sm:px-5">
               <h2 className="font-semibold text-carbon-950">Calificaciones {f.cfg.anioLectivo}</h2>
               {u.rol === 'DOCENTE' ? <p className="text-xs text-carbon-600">Ves solo las materias que dictas.</p> : null}
@@ -137,7 +137,7 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
         </div>
 
         <div className="space-y-6">
-          <Tarjeta className="p-4 sm:p-5">
+          <Tarjeta className="p-4 sm:p-5" tour="fic-asistencia">
             <h2 className="font-semibold text-carbon-950">Asistencia</h2>
             <dl className="mt-3 grid grid-cols-4 gap-2 text-center text-xs">
               {([['Presente', a.presentes, 'text-laurel-800'], ['Tarde', a.tardes, 'text-dorado-800'], ['Faltas', a.ausencias, 'text-marca-700'], ['Excusas', a.excusas, 'text-carbon-800']] as const).map(([t, n, c]) => (
@@ -156,7 +156,7 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
             ) : <p className="mt-3 text-sm text-carbon-600">Sin fallas registradas.</p>}
           </Tarjeta>
 
-          <Tarjeta className="p-4 sm:p-5">
+          <Tarjeta className="p-4 sm:p-5" tour="fic-observaciones">
             <h2 className="font-semibold text-carbon-950">Observaciones</h2>
             {f.observaciones.length === 0 ? <p className="mt-3 text-sm text-carbon-600">Sin observaciones.</p> : null}
             <ul className="mt-3 space-y-3">
