@@ -24,6 +24,7 @@ export default async function Boletines() {
                 <h2 className="text-lg font-bold text-carbon-950">{c.nombre}</h2>
                 <span className="text-sm text-carbon-600">{c.estudiantes} estudiantes</span>
               </div>
+              <a href={`/api/exportar/curso?curso=${c.id}`} className="mt-1 inline-block text-sm font-semibold text-marca-700 hover:underline">⤓ Consolidado en Excel</a>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {d.cfg.periodos.map((p) => (
                   <Link

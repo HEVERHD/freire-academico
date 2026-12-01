@@ -36,6 +36,7 @@ export async function ejecutar<S extends z.ZodType, T>(
   if (!u) return { ok: false, codigo: 401, error: 'Tu sesión terminó. Vuelve a ingresar.' };
   if (!deps.limite(u.id)) return { ok: false, codigo: 429, error: 'Demasiadas solicitudes. Espera un momento.' };
   if (!puede(u.rol, accion)) return { ok: false, codigo: 403, error: 'Tu perfil no puede realizar esta acción.' };
+  if (u.debeCambiarClave && accion !== 'cuenta:propia') return { ok: false, codigo: 403, error: 'Primero cambia tu contraseña temporal.' };
   const r = esquema.safeParse(entrada);
   if (!r.success) {
     const campos: Record<string, string> = {};

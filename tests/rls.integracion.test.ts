@@ -216,6 +216,30 @@ test('nadie puede firmar una observación a nombre de otro ni escribir sobre est
   assert.equal((await como(U.doc2, (tx) => tx.observacion.deleteMany({ where: { id: { in: Object.values(O) } } }))).count, 0);
 });
 
+/* ---------- Asistencia ---------- */
+
+const hoy = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }) + 'T00:00:00Z');
+
+test('asistencia: el docente registra en sus cursos; nadie la ve fuera de su alcance', { skip: omitir }, async () => {
+  await como(U.doc1, (tx) => tx.asistencia.create({ data: { estudianteId: E.a, fecha: hoy, estado: 'AUSENTE', registradoPor: U.doc1 } }));
+  // doc1 no tiene clases en C7
+  await assert.rejects(como(U.doc1, (tx) => tx.asistencia.create({ data: { estudianteId: E.c, fecha: hoy, estado: 'PRESENTE' } })));
+  const ve = async (u: string) => (await como(u, (tx) => tx.asistencia.findMany({ where: { estudianteId: { in: Object.values(E) } }, select: { estudianteId: true } }))).map((r) => r.estudianteId);
+  assert.deepEqual(await ve(U.acu1), [E.a]);
+  assert.deepEqual(await ve(U.est1), [E.a]);
+  assert.deepEqual(await ve(U.acu2), []);
+});
+
+test('asistencia: acudiente y estudiante no la modifican; no se registran fechas futuras', { skip: omitir }, async () => {
+  for (const u of [U.acu1, U.est1]) {
+    assert.equal((await como(u, (tx) => tx.asistencia.updateMany({ where: { estudianteId: E.a }, data: { estado: 'PRESENTE' } }))).count, 0, u);
+    await assert.rejects(como(u, (tx) => tx.asistencia.create({ data: { estudianteId: E.a, fecha: new Date('2026-01-15'), estado: 'PRESENTE' } })), u);
+  }
+  const futuro = new Date(hoy);
+  futuro.setUTCDate(futuro.getUTCDate() + 10);
+  await assert.rejects(como(U.dir, (tx) => tx.asistencia.create({ data: { estudianteId: E.b, fecha: futuro, estado: 'PRESENTE' } })));
+});
+
 /* ---------- Catálogos y rol de la app ---------- */
 
 test('solo el directivo cambia periodos, niveles y materias', { skip: omitir }, async () => {

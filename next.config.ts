@@ -16,7 +16,11 @@ const config: NextConfig = {
   output: 'standalone', // imagen de contenedor para Cloud Run / AWS App Runner (no Vercel)
   images: { unoptimized: true },
   async headers() {
-    return [{ source: '/:path*', headers: seguridad }];
+    return [
+      { source: '/:path*', headers: seguridad },
+      // El service worker siempre se revisa en la red (actualizaciones inmediatas).
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Content-Type', value: 'application/javascript; charset=utf-8' }] },
+    ];
   },
 };
 

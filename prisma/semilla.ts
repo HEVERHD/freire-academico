@@ -3,7 +3,7 @@
  *
  *   npm run db:semilla
  *
- * BORRA y vuelve a crear todos los datos de la base local: configuración, periodos, niveles,
+ * BORRA y vuelve a crear los datos académicos de la base local (los usuarios de prueba se conservan): configuración, periodos, niveles,
  * materias, 3 cursos, 24 estudiantes, docentes, acudientes, actividades, notas y observaciones.
  * Solo corre contra localhost y fuera de producción.
  * Todos los usuarios usan la contraseña SEMILLA_CLAVE de .env (no se imprime).
@@ -35,10 +35,10 @@ const azar = () => ((s = (s * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32);
 const entre = (a: number, b: number) => a + azar() * (b - a);
 const notaDe = (base: number) => Math.min(5, Math.max(1, Math.round(entre(base - 0.7, base + 0.6) * 10) / 10));
 
-/* ---------- borrar todo (TRUNCATE no pasa por RLS; solo lo puede hacer el dueño) ---------- */
-await db.$executeRawUnsafe(`TRUNCATE "nota", "actividad", "observacion", "acudiente_estudiante", "docente_curso",
-  "estudiante", "curso", "materia", "periodo", "nivel_desempeno", "configuracion",
-  "session", "account", "verification", "user" CASCADE`);
+/* ---------- borrar los datos académicos (TRUNCATE no pasa por RLS; solo lo puede hacer el dueño) ---------- */
+// Los usuarios de prueba se conservan (y sus sesiones abiertas); solo se recrean si no existen.
+await db.$executeRawUnsafe(`TRUNCATE "asistencia", "nota", "actividad", "observacion", "acudiente_estudiante", "docente_curso",
+  "estudiante", "curso", "materia", "periodo", "nivel_desempeno", "configuracion" CASCADE`);
 await db.$executeRawUnsafe(`ALTER SEQUENCE estudiante_codigo_seq RESTART WITH 1`);
 
 /* ---------- usuarios ---------- */
@@ -53,8 +53,15 @@ const USUARIOS = {
   estudiante1: { email: 'estudiante1@freire.test', name: 'Valentina Ríos (prueba)', rol: 'ESTUDIANTE' },
 } as const;
 type ClaveUsuario = keyof typeof USUARIOS;
-const uid = Object.fromEntries(Object.keys(USUARIOS).map((k) => [k, crypto.randomUUID()])) as Record<ClaveUsuario, string>;
+const uid = {} as Record<ClaveUsuario, string>;
 for (const [k, u] of Object.entries(USUARIOS) as [ClaveUsuario, (typeof USUARIOS)[ClaveUsuario]][]) {
+  const existente = await db.user.findUnique({ where: { email: u.email }, select: { id: true } });
+  if (existente) {
+    uid[k] = existente.id;
+    await db.user.update({ where: { id: existente.id }, data: { name: u.name, rol: u.rol, activo: true, debeCambiarClave: false } });
+    continue;
+  }
+  uid[k] = crypto.randomUUID();
   await db.user.create({ data: { id: uid[k], email: u.email, name: u.name, rol: u.rol, emailVerified: true } });
   await db.account.create({ data: { id: crypto.randomUUID(), accountId: uid[k], providerId: 'credential', userId: uid[k], password: hash } });
 }
@@ -190,12 +197,28 @@ const resumen = await db.$transaction(
     }
     await tx.$executeRaw`SELECT set_config('app.usuario_id', ${uid.directivo}, true)`;
 
-    return { estudiantes: estudiantes.length, asignaciones: asignaciones.length, totalNotas };
+    // Asistencia de noviembre (días hábiles). Los estudiantes en riesgo faltan más.
+    const dias: string[] = [];
+    for (let d = new Date('2026-11-03T12:00:00Z'); d <= new Date('2026-11-30T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) {
+      if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) dias.push(d.toISOString().slice(0, 10));
+    }
+    const asistencias = [];
+    for (const e of estudiantes) {
+      const faltón = e.base < 3;
+      for (const dia of dias) {
+        const r = azar();
+        const estado = r < (faltón ? 0.1 : 0.025) ? 'AUSENTE' : r < (faltón ? 0.16 : 0.05) ? 'TARDE' : r < (faltón ? 0.18 : 0.06) ? 'EXCUSA' : 'PRESENTE';
+        asistencias.push({ estudianteId: e.id, fecha: new Date(dia), estado, detalle: estado === 'EXCUSA' ? 'Cita médica' : null, registradoPor: uid.directivo } as const);
+      }
+    }
+    await tx.asistencia.createMany({ data: asistencias });
+
+    return { estudiantes: estudiantes.length, asignaciones: asignaciones.length, totalNotas, asistencias: asistencias.length };
   },
   { timeout: 120_000 },
 );
 
 await db.$disconnect();
-console.log(`Semilla aplicada: ${resumen.estudiantes} estudiantes, ${resumen.asignaciones} asignaciones docente-materia, ${resumen.totalNotas} notas.`);
+console.log(`Semilla aplicada: ${resumen.estudiantes} estudiantes, ${resumen.asignaciones} asignaciones docente-materia, ${resumen.totalNotas} notas, ${resumen.asistencias} registros de asistencia.`);
 console.log('Usuarios de prueba (contraseña = SEMILLA_CLAVE de .env):');
 for (const u of Object.values(USUARIOS)) console.log(`  ${u.rol.padEnd(10)} ${u.email}`);

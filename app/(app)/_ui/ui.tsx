@@ -39,13 +39,38 @@ export function Metrica({ etiqueta, valor, detalle, acento = 'carbon' }: { etiqu
   );
 }
 
-export function PastillaNota({ nota, escala, niveles, conNivel = false, grande = false }: { nota: number | null; escala: Escala; niveles: readonly Nivel[]; conNivel?: boolean; grande?: boolean }) {
+/** Nota compacta: chip blanco, punto del color del nivel y número en color. Igual para todos los niveles. */
+export function PastillaNota({ nota, escala, niveles, conNivel = false }: { nota: number | null; escala: Escala; niveles: readonly Nivel[]; conNivel?: boolean; grande?: boolean }) {
   const t = tonoNota(nota, escala, niveles);
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-lg font-bold tabular-nums ${t.pastilla} ${grande ? 'px-3 py-1.5 text-lg' : 'px-2 py-0.5 text-sm'}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-bold tabular-nums ${t.pastilla}`}>
+      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${t.punto}`} />
       {formatearNota(nota, escala)}
-      {conNivel && nota !== null ? <span className="font-semibold opacity-80">· {nombreNivel(nota, escala, niveles)}</span> : null}
+      {conNivel && nota !== null ? <span className="font-semibold text-carbon-600">{nombreNivel(nota, escala, niveles)}</span> : null}
     </span>
+  );
+}
+
+/** Promedio destacado: anillo de progreso dentro de la escala, número al centro y el nivel debajo. */
+export function AnilloNota({ nota, escala, niveles, tamano = 64, etiqueta }: { nota: number | null; escala: Escala; niveles: readonly Nivel[]; tamano?: number; etiqueta?: string }) {
+  const t = tonoNota(nota, escala, niveles);
+  const r = 15.5;
+  const c = 2 * Math.PI * r;
+  const avance = nota === null ? 0 : Math.min(1, Math.max(0, (nota - escala.minima) / (escala.maxima - escala.minima)));
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {etiqueta ? <span className="text-[10px] font-semibold tracking-wider text-carbon-600 uppercase">{etiqueta}</span> : null}
+      <div className="relative" style={{ width: tamano, height: tamano }}>
+        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90" aria-hidden>
+          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-carbon-100" />
+          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" strokeLinecap="round" className={t.trazo} strokeDasharray={`${avance * c} ${c}`} />
+        </svg>
+        <span className={`absolute inset-0 grid place-items-center font-bold tabular-nums ${t.texto}`} style={{ fontSize: tamano * 0.28 }}>
+          {formatearNota(nota, escala)}
+        </span>
+      </div>
+      <span className={`text-xs font-semibold ${t.texto}`}>{nota === null ? 'Sin notas' : nombreNivel(nota, escala, niveles)}</span>
+    </div>
   );
 }
 

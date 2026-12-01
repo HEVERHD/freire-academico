@@ -33,6 +33,8 @@ model User {
   /// Lo asigna un directivo (o la semilla). Nunca viene del formulario de registro.
   rol           Rol       @default(ACUDIENTE)
   activo        Boolean   @default(true)
+  /// Cuenta creada con contraseña temporal: debe cambiarla al primer ingreso.
+  debeCambiarClave Boolean @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
@@ -179,6 +181,7 @@ model Estudiante {
   acudientes    AcudienteEstudiante[]
   notas         Nota[]
   observaciones Observacion[]
+  asistencias   Asistencia[]
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
@@ -267,4 +270,29 @@ model Observacion {
 
   @@index([estudianteId])
   @@map("observacion")
+}
+
+/* ---------- Asistencia ---------- */
+
+enum EstadoAsistencia {
+  PRESENTE
+  TARDE
+  AUSENTE
+  EXCUSA
+}
+
+/// Asistencia diaria por estudiante (una por día). La toma un docente del curso o el directivo.
+model Asistencia {
+  estudianteId  String           @db.Uuid
+  estudiante    Estudiante       @relation(fields: [estudianteId], references: [id], onDelete: Cascade)
+  fecha         DateTime         @db.Date
+  estado        EstadoAsistencia
+  /// Motivo (excusa médica, cita…). Opcional.
+  detalle       String?
+  registradoPor String?
+  updatedAt     DateTime         @updatedAt
+
+  @@id([estudianteId, fecha])
+  @@index([fecha])
+  @@map("asistencia")
 }

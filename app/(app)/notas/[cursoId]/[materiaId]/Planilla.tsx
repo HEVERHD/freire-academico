@@ -103,9 +103,9 @@ export function Planilla(p: Props) {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-carbon-50 text-left">
-              <th className="sticky left-0 z-10 min-w-56 bg-carbon-50 px-4 py-3 font-semibold text-carbon-700">Estudiante</th>
+              <th className="sticky left-0 z-10 min-w-36 bg-carbon-50 px-3 py-3 sm:min-w-56 sm:px-4 font-semibold text-carbon-700">Estudiante</th>
               {p.actividades.map((a) => (
-                <th key={a.id} className="min-w-28 border-l border-carbon-200 px-2 py-2 align-top">
+                <th key={a.id} className="min-w-24 border-l border-carbon-200 px-2 py-2 align-top">
                   <EncabezadoActividad actividad={a} editable={p.editable} onAviso={setAviso} />
                 </th>
               ))}
@@ -120,8 +120,8 @@ export function Planilla(p: Props) {
               const t = tonoNota(nota, escala, niveles);
               return (
                 <tr key={e.id} className="border-t border-carbon-100 hover:bg-carbon-50/60">
-                  <td className="sticky left-0 z-10 bg-white px-4 py-2">
-                    <p className="font-medium text-carbon-950">{e.apellidos}, {e.nombres}</p>
+                  <td className="sticky left-0 z-10 bg-white px-3 py-2 sm:px-4">
+                    <p className="text-sm font-medium text-carbon-950 sm:text-base">{e.apellidos}, {e.nombres}</p>
                     <p className="text-xs text-carbon-500">{e.codigo}</p>
                   </td>
                   {p.actividades.map((a, col) => {
@@ -143,7 +143,7 @@ export function Planilla(p: Props) {
                             if (ev.key === 'Enter' || ev.key === 'ArrowDown') { ev.preventDefault(); mover(fila + 1, col); }
                             if (ev.key === 'ArrowUp') { ev.preventDefault(); mover(fila - 1, col); }
                           }}
-                          className={`w-16 rounded-lg border px-2 py-1.5 text-center font-semibold tabular-nums outline-none transition focus:ring-2 disabled:bg-transparent disabled:text-carbon-800 ${
+                          className={`w-14 rounded-lg border px-1 py-2 sm:w-16 sm:px-2 sm:py-1.5 text-center font-semibold tabular-nums outline-none transition focus:ring-2 disabled:bg-transparent disabled:text-carbon-800 ${
                             c?.estado === 'error'
                               ? 'border-marca-500 bg-marca-50 text-marca-800 focus:ring-marca-600/30'
                               : c?.estado === 'guardando'

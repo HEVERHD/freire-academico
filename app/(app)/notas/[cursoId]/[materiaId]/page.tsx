@@ -34,8 +34,16 @@ export default async function PaginaPlanilla({
           </>
         }
         subtitulo={`Escala ${datos.cfg.escala.minima} – ${datos.cfg.escala.maxima} · aprueba con ${datos.cfg.escala.aprobatoria}`}
+        acciones={
+          <a
+            href={`/api/exportar/planilla?curso=${cursoId}&materia=${materiaId}&periodo=${datos.periodo.id}`}
+            className="inline-flex items-center gap-2 rounded-lg border border-carbon-300 bg-white px-4 py-2 text-sm font-semibold text-carbon-800 hover:bg-carbon-100"
+          >
+            ⤓ Descargar Excel
+          </a>
+        }
       />
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Periodos">
+      <nav className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Periodos">
         {datos.cfg.periodos.map((p) => {
           const activo = p.id === datos.periodo.id;
           return (
@@ -43,7 +51,7 @@ export default async function PaginaPlanilla({
               key={p.id}
               href={`/notas/${cursoId}/${materiaId}?periodo=${p.id}`}
               aria-current={activo ? 'page' : undefined}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${
                 activo ? 'bg-carbon-900 text-white ring-carbon-900' : 'bg-white text-carbon-700 ring-carbon-200 hover:ring-carbon-400'
               }`}
             >

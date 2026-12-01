@@ -85,3 +85,54 @@ export const CursoSchema = z
   .strict();
 
 export const AsignacionSchema = z.object({ docenteId: z.string().min(1).max(64), cursoId: z.uuid(), materiaId: z.uuid() }).strict();
+
+/* ---------- Asistencia ---------- */
+export const AsistenciaSchema = z
+  .object({
+    cursoId: z.uuid(),
+    fecha: z.iso.date('Fecha inválida'),
+    registros: z
+      .array(
+        z.object({
+          estudianteId: z.uuid(),
+          estado: z.enum(['PRESENTE', 'TARDE', 'AUSENTE', 'EXCUSA']),
+          detalle: z.string().trim().max(120).optional().default(''),
+        }).strict(),
+      )
+      .min(1)
+      .max(80),
+  })
+  .strict();
+
+/* ---------- Usuarios ---------- */
+export const UsuarioNuevoSchema = z
+  .object({
+    nombre: z.string().trim().min(3, 'Mínimo 3 caracteres').max(80),
+    email: z.string().trim().max(160).email('Correo inválido'),
+    rol: z.enum(['DIRECTIVO', 'DOCENTE', 'ACUDIENTE', 'ESTUDIANTE']),
+  })
+  .strict();
+
+export const UsuarioIdSchema = z.object({ id: z.string().min(1).max(64) }).strict();
+export const UsuarioActivoSchema = z.object({ id: z.string().min(1).max(64), activo: z.boolean() }).strict();
+
+export const VinculoSchema = z
+  .object({ acudienteId: z.string().min(1).max(64), estudianteId: z.uuid(), parentesco: z.string().trim().min(2).max(30) })
+  .strict();
+export const DesvinculoSchema = z.object({ acudienteId: z.string().min(1).max(64), estudianteId: z.uuid() }).strict();
+
+export const CuentaEstudianteSchema = z
+  .object({ estudianteId: z.uuid(), usuarioId: z.string().min(1).max(64).nullable() })
+  .strict();
+
+export const CambioCursoSchema = z.object({ estudianteId: z.uuid(), cursoId: z.uuid().nullable() }).strict();
+
+export const CambioClaveSchema = z
+  .object({
+    actual: z.string().min(1, 'Escribe tu contraseña actual').max(128),
+    nueva: z.string().min(10, 'Mínimo 10 caracteres').max(128, 'Máximo 128 caracteres'),
+    confirmacion: z.string().max(128),
+  })
+  .strict()
+  .refine((d) => d.nueva === d.confirmacion, { message: 'Las contraseñas no coinciden', path: ['confirmacion'] })
+  .refine((d) => d.nueva !== d.actual, { message: 'La nueva debe ser distinta de la actual', path: ['nueva'] });

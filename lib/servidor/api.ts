@@ -53,6 +53,7 @@ export async function autorizar(req: Request, deps: DepsBase, accion: Accion, mu
     return r;
   }
   if (!puede(u.rol, accion)) return problema(403, 'Sin permiso', 'Tu perfil no puede realizar esta acción.');
+  if (u.debeCambiarClave) return problema(403, 'Cambio de contraseña pendiente', 'Primero cambia tu contraseña temporal.');
   return u;
 }
 

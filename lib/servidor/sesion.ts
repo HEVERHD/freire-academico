@@ -11,8 +11,8 @@ export async function usuarioDeHeaders(headers: Headers): Promise<Usuario | null
   if (!sesion?.user?.id) return null;
   const u = await db().user.findUnique({
     where: { id: sesion.user.id },
-    select: { id: true, name: true, email: true, rol: true, activo: true },
+    select: { id: true, name: true, email: true, rol: true, activo: true, debeCambiarClave: true },
   });
   if (!u?.activo || !ROLES.includes(u.rol as Rol)) return null;
-  return { id: u.id, nombre: u.name, email: u.email, rol: u.rol as Rol };
+  return { id: u.id, nombre: u.name, email: u.email, rol: u.rol as Rol, debeCambiarClave: u.debeCambiarClave };
 }

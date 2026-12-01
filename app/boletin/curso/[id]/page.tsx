@@ -11,6 +11,7 @@ import { Boletin } from '../../Boletin.tsx';
 export default async function BoletinesCurso({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ periodo?: string }> }) {
   const u = await usuarioDeHeaders(await headers());
   if (!u) redirect('/ingresar');
+  if (u.debeCambiarClave) redirect('/cambiar-clave');
   if (!puede(u.rol, 'boletines:curso')) notFound();
   const { id } = await params;
   const { periodo: pid } = await searchParams;

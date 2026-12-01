@@ -40,7 +40,27 @@ No hay registro público: las cuentas las crea el colegio.
 
 **Observaciones** (felicitación, seguimiento, compromiso): las escribe el docente o el directivo, y pueden ser visibles para el acudiente o solo internas.
 
-**Pendiente:** asistencia, notificaciones a acudientes, gestión de usuarios desde la app (hoy se crean con la semilla), ingreso de estudiantes con su código y exportar a Excel.
+**Asistencia:**
+- El docente pasa lista desde el celular: todos empiezan como presentes y solo se marcan las novedades (tarde, ausente, excusa con motivo).
+- El acudiente ve el porcentaje de asistencia y la lista de fallas.
+- El directivo ve la asistencia por curso y los ausentes del día.
+- La base no permite registrar fechas futuras.
+
+**Usuarios y acudientes** (pantalla *Usuarios*, solo directivo):
+- Crea cuentas de cualquier rol con una **contraseña temporal** que se muestra una sola vez; la app obliga a cambiarla en el primer ingreso.
+- Restablece contraseñas cerrando las sesiones de esa cuenta, y activa o desactiva cuentas.
+- Vincula acudientes con uno o varios estudiantes, con su parentesco.
+- Matricula estudiantes (el código se genera solo), los cambia de curso y les vincula una cuenta propia.
+
+**Gráficas y Excel:**
+- La ficha del estudiante muestra la evolución del promedio por periodo, con la línea de la nota aprobatoria.
+- La planilla y el consolidado del curso se descargan en CSV para Excel en español: tildes, `;` y coma decimal, protegido contra inyección de fórmulas.
+
+**App instalable (PWA):** manifiesto, íconos con el escudo y service worker. Se instala en Android desde el aviso de la app; en iPhone, con Compartir → «Agregar a inicio». Por privacidad, el service worker **no guarda páginas ni datos**: solo archivos estáticos y una página «sin conexión».
+
+**Diseño para celular:** todas las pantallas se adaptan a teléfonos. Por ejemplo, en la ficha del estudiante la tabla de notas se convierte en tarjetas, y la planilla se desplaza con la columna de nombres fija.
+
+**Pendiente:** notificaciones a acudientes (WhatsApp o correo), ingreso de estudiantes con su código, horarios y comunicados.
 
 ## Identidad visual
 
@@ -116,7 +136,9 @@ Abre http://localhost:5260 e ingresa con un usuario de prueba. La contraseña de
 | `acudiente2@freire.test` | Acudiente (padre de Camila) | Solo Camila |
 | `estudiante1@freire.test` | Estudiante (Valentina, 5° A) | Solo ella misma |
 
-La semilla deja los periodos 1 y 2 cerrados, el 3 en curso con 2 de 3 actividades calificadas y el 4 vacío. Algunos estudiantes quedan por debajo de 3.0 para que se vea la alerta temprana. `npm run db:semilla` **borra y recrea** todos los datos locales; solo corre contra `localhost`.
+Para probar la creación de cuentas, entra como directivo y crea una en *Usuarios*. Con la contraseña temporal que aparece, ingresa en otra ventana privada: la app te pedirá cambiarla.
+
+La semilla deja los periodos 1 y 2 cerrados, el 3 en curso con 2 de 3 actividades calificadas y el 4 vacío. Algunos estudiantes quedan por debajo de 3.0 para que se vea la alerta temprana. `npm run db:semilla` **borra y recrea** los datos académicos locales (los usuarios de prueba se conservan) e incluye la asistencia de noviembre. Solo corre contra `localhost`.
 
 Todos los datos son **ficticios**. Nunca se usan datos reales de estudiantes en pruebas.
 
@@ -130,12 +152,14 @@ npm test
 - `tests/permisos.test.ts`: matriz de roles, filtros por relación, Punycode y Argon2id.
 - `tests/calculos.test.ts`: redondeo, promedios ponderados, nota final, niveles y validaciones de configuración.
 - `tests/acciones.test.ts`: acciones del servidor (401 / 429 / 403 / 400, errores internos ocultos) y armado de calificaciones.
+- `tests/pro.test.ts`: asistencia, contraseñas temporales y cambio obligatorio, permisos de gestión de usuarios, CSV para Excel (incluida la inyección de fórmulas) y permisos de las descargas.
 - `tests/rls.integracion.test.ts`: **aislamiento RLS contra Postgres real** (`freire_test`) con el mismo rol que la app. Cubre:
   - qué ve cada rol;
   - que el docente no califique materias ajenas, periodos cerrados ni estudiantes de otro curso;
   - notas fuera de escala rechazadas por la base;
   - observaciones internas ocultas al acudiente;
   - que nadie firme a nombre de otro;
+  - asistencia por rol y sin fechas futuras;
   - DDL bloqueado.
 
   Necesita `npm run db:local` corriendo; si no hay base, se omite.

@@ -6,8 +6,12 @@ import { z } from 'zod';
 import * as esq from '@/lib/esquemas.ts';
 import type { Accion } from '@/lib/permisos.ts';
 import * as acad from '@/lib/servidor/academico.ts';
+import * as asis from '@/lib/servidor/asistencia.ts';
+import { auth } from '@/lib/servidor/auth.ts';
+import * as cuentas from '@/lib/servidor/usuarios.ts';
 import { ejecutar, type DepsAccion } from '@/lib/servidor/acciones-core.ts';
 import { crearLimitador } from '@/lib/servidor/api.ts';
+import { crearEstudiante } from '@/lib/servidor/repositorio.ts';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
 
 /**
@@ -49,3 +53,26 @@ export const accionMateriaActiva = async (entrada: unknown) =>
 export const accionCrearCurso = async (entrada: unknown) => correr('configuracion:editar', esq.CursoSchema, entrada, acad.crearCurso);
 export const accionAsignar = async (entrada: unknown) => correr('configuracion:editar', esq.AsignacionSchema, entrada, acad.asignarDocente);
 export const accionQuitarAsignacion = async (entrada: unknown) => correr('configuracion:editar', esq.AsignacionSchema, entrada, acad.quitarAsignacion);
+
+/* Asistencia */
+export const accionGuardarAsistencia = async (entrada: unknown) => correr('asistencia:tomar', esq.AsistenciaSchema, entrada, asis.guardarAsistencia);
+
+/* Usuarios y vínculos (solo directivo). La contraseña temporal se devuelve una sola vez para entregarla. */
+export const accionCrearUsuario = async (entrada: unknown) => correr('usuarios:gestionar', esq.UsuarioNuevoSchema, entrada, cuentas.crearUsuario);
+export const accionRestablecerClave = async (entrada: unknown) =>
+  correr('usuarios:gestionar', esq.UsuarioIdSchema, entrada, (u, d) => cuentas.restablecerClave(u, d.id));
+export const accionUsuarioActivo = async (entrada: unknown) =>
+  correr('usuarios:gestionar', esq.UsuarioActivoSchema, entrada, (u, d) => cuentas.cambiarActivo(u, d.id, d.activo));
+export const accionVincular = async (entrada: unknown) => correr('usuarios:gestionar', esq.VinculoSchema, entrada, cuentas.vincularAcudiente);
+export const accionDesvincular = async (entrada: unknown) => correr('usuarios:gestionar', esq.DesvinculoSchema, entrada, cuentas.desvincularAcudiente);
+export const accionCuentaEstudiante = async (entrada: unknown) => correr('usuarios:gestionar', esq.CuentaEstudianteSchema, entrada, cuentas.vincularCuentaEstudiante);
+export const accionCambiarCurso = async (entrada: unknown) => correr('usuarios:gestionar', esq.CambioCursoSchema, entrada, cuentas.cambiarCurso);
+export const accionCrearEstudiante = async (entrada: unknown) =>
+  correr('estudiantes:crear', esq.EstudianteNuevoSchema, entrada, crearEstudiante);
+
+/* Cuenta propia (cualquier rol, incluso con contraseña temporal pendiente) */
+export const accionCambiarClave = async (entrada: unknown) =>
+  correr('cuenta:propia', esq.CambioClaveSchema, entrada, async (u, d) => {
+    const sesion = await auth().api.getSession({ headers: await headers() });
+    return cuentas.cambiarClavePropia(u, d, sesion?.session.token);
+  });

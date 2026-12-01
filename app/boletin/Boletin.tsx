@@ -17,12 +17,12 @@ export function Boletin({ ficha, periodo }: { ficha: Ficha; periodo: PeriodoPeso
   const hoy = new Date().toISOString();
 
   return (
-    <article className="boletin mx-auto w-full max-w-[210mm] bg-white p-[12mm] text-carbon-950 shadow-lg print:max-w-none print:p-0 print:shadow-none">
-      <header className="flex items-center gap-5 border-b-4 border-marca-600 pb-4">
-        <img src="/marca/logo-freire-512.png" alt="" width={88} height={88} className="h-22 w-22" />
+    <article className="boletin mx-auto w-full max-w-[210mm] bg-white p-4 text-carbon-950 shadow-lg sm:p-[12mm] print:max-w-none print:p-0 print:shadow-none">
+      <header className="flex flex-wrap items-center gap-3 border-b-4 border-marca-600 pb-4 sm:flex-nowrap sm:gap-5">
+        <img src="/marca/logo-freire-512.png" alt="" width={88} height={88} className="h-16 w-16 sm:h-22 sm:w-22" />
         <div className="flex-1">
           <p className="text-[11px] font-bold tracking-[0.2em] text-marca-700 uppercase">Informe académico</p>
-          <h1 className="text-2xl font-bold">{cfg.nombreColegio}</h1>
+          <h1 className="text-xl font-bold sm:text-2xl">{cfg.nombreColegio}</h1>
           {cfg.lema ? <p className="text-sm text-carbon-600 italic">«{cfg.lema}»</p> : null}
         </div>
         <div className="text-right">
@@ -32,7 +32,7 @@ export function Boletin({ ficha, periodo }: { ficha: Ficha; periodo: PeriodoPeso
         </div>
       </header>
 
-      <section className="mt-5 grid grid-cols-3 gap-3 text-sm">
+      <section className="mt-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         <Dato etiqueta="Estudiante" valor={`${e.apellidos}, ${e.nombres}`} ancho />
         <Dato etiqueta="Código" valor={e.codigo} />
         <Dato etiqueta="Curso" valor={e.curso ?? '—'} />
@@ -40,7 +40,8 @@ export function Boletin({ ficha, periodo }: { ficha: Ficha; periodo: PeriodoPeso
         <Dato etiqueta="Fecha de emisión" valor={fechaCorta(hoy)} />
       </section>
 
-      <table className="mt-5 w-full border-collapse text-sm">
+      <div className="mt-5 overflow-x-auto print:overflow-visible">
+      <table className="w-full min-w-[520px] border-collapse text-sm print:min-w-0">
         <thead>
           <tr className="bg-carbon-900 text-xs tracking-wide text-white uppercase">
             <th className="px-3 py-2 text-left">Materia</th>
@@ -81,8 +82,9 @@ export function Boletin({ ficha, periodo }: { ficha: Ficha; periodo: PeriodoPeso
           </tr>
         </tfoot>
       </table>
+      </div>
 
-      <section className="mt-5 grid grid-cols-2 gap-5 text-xs">
+      <section className="mt-5 grid gap-5 text-xs sm:grid-cols-2 print:grid-cols-2">
         <div>
           <h2 className="mb-1.5 text-[11px] font-bold tracking-wider text-carbon-700 uppercase">Escala de valoración</h2>
           <ul className="space-y-0.5">
@@ -108,7 +110,7 @@ export function Boletin({ ficha, periodo }: { ficha: Ficha; periodo: PeriodoPeso
         </div>
       </section>
 
-      <footer className="mt-14 grid grid-cols-2 gap-16 text-center text-xs">
+      <footer className="mt-14 grid grid-cols-2 gap-6 text-center text-xs sm:gap-16">
         <div className="border-t border-carbon-900 pt-1.5">Coordinación académica</div>
         <div className="border-t border-carbon-900 pt-1.5">Director(a) de grupo</div>
       </footer>

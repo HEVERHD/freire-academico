@@ -1,6 +1,7 @@
 import type { Prisma } from '../generated/prisma/client.ts';
 import type { EstudianteNuevo } from '../esquemas.ts';
 import type { Usuario } from '../permisos.ts';
+import { ErrorUsuario } from './acciones-core.ts';
 import { conUsuario } from './db.ts';
 
 export interface EstudianteVista {
@@ -61,7 +62,11 @@ export const obtenerEstudiante = (u: Usuario, id: string) =>
     return e ? aVista(e) : null;
   });
 
-export class CursoInexistente extends Error {}
+export class CursoInexistente extends ErrorUsuario {
+  constructor() {
+    super('El curso no existe.', 404);
+  }
+}
 
 /** Solo directivos (lo verifica la API y lo vuelve a exigir el RLS). El código sale de una secuencia. */
 export const crearEstudiante = (u: Usuario, datos: EstudianteNuevo) =>

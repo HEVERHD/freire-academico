@@ -105,8 +105,8 @@ export function FormPeriodos({ periodos }: { periodos: PeriodoPeso[] }) {
         {filas.map((f, i) => {
           const guardado = periodos.find((p) => p.numero === f.numero);
           return (
-            <li key={f.numero} className="flex items-center gap-2">
-              <input value={f.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} aria-label={`Nombre del periodo ${f.numero}`} className={`${campo} mt-0 flex-1`} />
+            <li key={f.numero} className="flex flex-wrap items-center gap-2">
+              <input value={f.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} aria-label={`Nombre del periodo ${f.numero}`} className={`${campo} mt-0 min-w-40 flex-1`} />
               <div className="flex items-center gap-1">
                 <input value={f.peso} onChange={(e) => cambiar(i, 'peso', e.target.value)} inputMode="decimal" aria-label={`Peso del periodo ${f.numero}`} className={`${campo} mt-0 w-20 text-right`} />
                 <span className="text-sm text-carbon-600">%</span>
@@ -156,7 +156,7 @@ export function FormNiveles({ niveles, escala }: { niveles: Nivel[]; escala: Esc
     <Seccion titulo="Niveles de desempeño" descripcion={`Rangos que deben cubrir toda la escala (${escala.minima} – ${escala.maxima}) sin huecos.`}>
       <ul className="space-y-2">
         {filas.map((f, i) => (
-          <li key={i} className="flex items-center gap-2">
+          <li key={i} className="flex flex-wrap items-center gap-2">
             <input value={f.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} aria-label="Nombre del nivel" className={`${campo} mt-0 flex-1`} />
             <input value={f.desde} onChange={(e) => cambiar(i, 'desde', e.target.value)} aria-label="Desde" inputMode="decimal" className={`${campo} mt-0 w-20 text-right`} />
             <span className="text-carbon-500">–</span>
@@ -196,7 +196,7 @@ export function FormMaterias({ materias }: { materias: Config['materias'] }) {
         ))}
       </ul>
       <form
-        className="mt-4 flex gap-2"
+        className="mt-4 flex flex-wrap gap-2"
         onSubmit={(ev) => {
           ev.preventDefault();
           const form = ev.currentTarget;
@@ -228,7 +228,7 @@ export function FormCursos({ cursos }: { cursos: { id: string; nombre: string; g
         ))}
       </ul>
       <form
-        className="mt-4 flex gap-2"
+        className="mt-4 flex flex-wrap gap-2"
         onSubmit={(ev) => {
           ev.preventDefault();
           const form = ev.currentTarget;

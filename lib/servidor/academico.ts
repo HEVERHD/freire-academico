@@ -25,6 +25,7 @@ import type {
 import type { Usuario } from '../permisos.ts';
 import { resumir, type Calificaciones } from '../resumen.ts';
 import { ErrorUsuario } from './acciones-core.ts';
+import { asistenciaColegioTx, asistenciaDeTx } from './asistencia.ts';
 import { conUsuario, type Tx } from './db.ts';
 import { filtroVisibles } from './repositorio.ts';
 
@@ -118,6 +119,7 @@ export interface ObservacionVista {
 }
 
 export interface Ficha {
+  asistencia: Awaited<ReturnType<typeof asistenciaDeTx>> extends Map<string, infer V> ? V : never;
   cfg: Config;
   estudiante: EstudianteBasico;
   calificaciones: Calificaciones;
@@ -138,7 +140,9 @@ async function fichaTx(tx: Tx, u: Usuario, cfg: Config, id: string): Promise<Fic
     where: { estudianteId: id },
     select: { parentesco: true, acudiente: { select: { name: true } } },
   });
+  const asistencia = (await asistenciaDeTx(tx, [e.id])).get(e.id)!;
   return {
+    asistencia,
     cfg,
     estudiante: aBasico(e),
     calificaciones: calif.get(e.id)!,
@@ -196,11 +200,13 @@ export const panelDirectivo = (u: Usuario) =>
       const v = xs.filter((x): x is number => x !== null);
       return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
     };
+    const asistencia = await asistenciaColegioTx(tx, u);
     const porCurso = cursos.map((c) => {
       const suyos = estudiantes.filter((e) => e.cursoId === c.id);
       return {
         ...c,
         estudiantes: suyos.length,
+        asistencia: asistencia.porCurso.get(c.id) ?? null,
         promedio: promedio(suyos.map((e) => calif.get(e.id)?.general ?? null)),
         enRiesgo: new Set(riesgo.filter((r) => suyos.some((e) => e.id === r.estudianteId)).map((r) => r.estudianteId)).size,
       };
@@ -213,6 +219,7 @@ export const panelDirectivo = (u: Usuario) =>
     return {
       cfg,
       periodo: periodoActual(cfg),
+      asistencia: { general: asistencia.general, ausentesHoy: asistencia.ausentesHoy },
       totales: { estudiantes: estudiantes.length, cursos: cursos.length, docentes, promedio: promedio(generales) },
       porCurso,
       riesgo,
@@ -268,6 +275,7 @@ export const panelFamilia = (u: Usuario) =>
       await tx.estudiante.findMany({ where: { activo: true, ...filtroVisibles(u) }, select: SEL_ESTUDIANTE, orderBy: { nombres: 'asc' } })
     ).map(aBasico);
     const calif = await calificacionesTx(tx, cfg, estudiantes);
+    const asistencia = await asistenciaDeTx(tx, estudiantes.map((e) => e.id));
     const obs = await tx.observacion.findMany({
       where: { estudianteId: { in: estudiantes.map((e) => e.id) } },
       orderBy: { createdAt: 'desc' },
@@ -277,7 +285,7 @@ export const panelFamilia = (u: Usuario) =>
     return {
       cfg,
       periodo: periodoActual(cfg),
-      hijos: estudiantes.map((e) => ({ ...e, calificaciones: calif.get(e.id)! })),
+      hijos: estudiantes.map((e) => ({ ...e, calificaciones: calif.get(e.id)!, asistencia: asistencia.get(e.id)! })),
       observaciones: obs.map((o): ObservacionVista => ({
         id: o.id, tipo: o.tipo, texto: o.texto, fecha: o.createdAt.toISOString(), autor: o.autor.name, visibleAcudiente: o.visibleAcudiente, estudiante: o.estudiante.nombres,
       })),
