@@ -8,6 +8,7 @@ export function FormularioIngreso({ sinMarco = false }: { sinMarco?: boolean }) 
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [mostrarClave, setMostrarClave] = useState(false);
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -42,14 +43,39 @@ export function FormularioIngreso({ sinMarco = false }: { sinMarco?: boolean }) 
       </label>
       <label className="block">
         <span className="text-sm font-medium">Contraseña</span>
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          minLength={10}
-          className="mt-1 w-full rounded-lg border border-carbon-300 px-3 py-2 outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20"
-        />
+        <span className="relative mt-1 block">
+          <input
+            name="password"
+            type={mostrarClave ? 'text' : 'password'}
+            autoComplete="current-password"
+            required
+            minLength={10}
+            className="w-full rounded-lg border border-carbon-300 px-3 py-2 pr-12 outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20"
+          />
+          <button
+            type="button"
+            onClick={() => setMostrarClave((visible) => !visible)}
+            aria-label={mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            aria-pressed={mostrarClave}
+            className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-carbon-600 transition hover:text-carbon-950 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-marca-600"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-5 w-5">
+              {mostrarClave ? (
+                <>
+                  <path d="M3 3 21 21" />
+                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                  <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.2 0 8.6 4.8 9.5 6.4a1.1 1.1 0 0 1 0 1.2 15 15 0 0 1-3.1 3.7" />
+                  <path d="M6.2 6.2a15 15 0 0 0-3.7 5.2 1.1 1.1 0 0 0 0 1.2C3.4 14.2 6.8 19 12 19a10 10 0 0 0 3-.5" />
+                </>
+              ) : (
+                <>
+                  <path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                </>
+              )}
+            </svg>
+          </button>
+        </span>
       </label>
       {error ? (
         <p role="alert" className="flex items-center gap-2 rounded-lg bg-marca-50 px-3 py-2 text-sm text-marca-800">
