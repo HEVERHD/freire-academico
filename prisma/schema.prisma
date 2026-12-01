@@ -1,0 +1,171 @@
+// Plataforma académica · Centro de Enseñanza Freire
+// Un solo colegio. Lo propio del colegio vive en la tabla "configuracion", no en el código.
+// Las tablas académicas tienen RLS FORZADO por rol y relación (ver migración "rls"):
+// la app fija app.usuario_id en cada transacción y Postgres decide qué filas se ven.
+// La app se conecta con freire_app (sin DDL ni BYPASSRLS); las migraciones, con freire_owner.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../lib/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rol {
+  DIRECTIVO
+  DOCENTE
+  ACUDIENTE
+  ESTUDIANTE
+}
+
+/* ---------- Autenticación (Better Auth) ---------- */
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  /// Lo asigna un directivo (o la semilla). Nunca viene del formulario de registro.
+  rol           Rol       @default(ACUDIENTE)
+  activo        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  estudiante     Estudiante?
+  acudidos       AcudienteEstudiante[]
+  asignaciones   DocenteCurso[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  /// Hash Argon2id (nunca la contraseña en claro).
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/* ---------- Colegio ---------- */
+
+/// Una sola fila (id = 1). Lo que cambiaría si otro colegio usara una copia de la app.
+model Configuracion {
+  id              Int      @id @default(1)
+  nombreColegio   String
+  /// Escala de notas, p. ej. 1.0 – 5.0
+  notaMinima      Decimal  @db.Decimal(4, 2)
+  notaMaxima      Decimal  @db.Decimal(4, 2)
+  notaAprobatoria Decimal  @db.Decimal(4, 2)
+  periodos        Int
+  /// Prefijo del código de estudiante: EST-2026-0001
+  prefijoCodigo   String   @default("EST")
+  updatedAt       DateTime @updatedAt
+
+  @@map("configuracion")
+}
+
+model Curso {
+  id          String         @id @default(uuid()) @db.Uuid
+  /// "6° A"
+  nombre      String
+  grado       Int
+  anio        Int
+  estudiantes Estudiante[]
+  docentes    DocenteCurso[]
+
+  @@unique([nombre, anio])
+  @@map("curso")
+}
+
+model Estudiante {
+  id         String                @id @default(uuid()) @db.Uuid
+  /// Código único generado por el servidor (secuencia), nunca por el cliente.
+  codigo     String                @unique
+  nombres    String
+  apellidos  String
+  activo     Boolean               @default(true)
+  cursoId    String?               @db.Uuid
+  curso      Curso?                @relation(fields: [cursoId], references: [id], onDelete: SetNull)
+  /// Cuenta del propio estudiante (opcional).
+  usuarioId  String?               @unique
+  usuario    User?                 @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  acudientes AcudienteEstudiante[]
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  @@index([cursoId])
+  @@map("estudiante")
+}
+
+model AcudienteEstudiante {
+  acudienteId  String
+  acudiente    User       @relation(fields: [acudienteId], references: [id], onDelete: Cascade)
+  estudianteId String     @db.Uuid
+  estudiante   Estudiante @relation(fields: [estudianteId], references: [id], onDelete: Cascade)
+  /// "Madre", "Padre", "Abuela"…
+  parentesco   String
+
+  @@id([acudienteId, estudianteId])
+  @@index([estudianteId])
+  @@map("acudiente_estudiante")
+}
+
+/// Qué materia dicta cada docente en cada curso.
+model DocenteCurso {
+  docenteId String
+  docente   User   @relation(fields: [docenteId], references: [id], onDelete: Cascade)
+  cursoId   String @db.Uuid
+  curso     Curso  @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  materia   String
+
+  @@id([docenteId, cursoId, materia])
+  @@index([cursoId])
+  @@map("docente_curso")
+}

@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  --color-marca: #0b6b3a; /* verde Freire */
+  --color-marca-oscuro: #084d2a;
+  --color-acento: #c8102e; /* rojo Freire */
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
