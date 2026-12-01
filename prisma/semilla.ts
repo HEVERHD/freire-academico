@@ -5,7 +5,9 @@
  *
  * BORRA y vuelve a crear los datos académicos de la base local (los usuarios de prueba se conservan): configuración, periodos, niveles,
  * materias, 3 cursos, 24 estudiantes, docentes, acudientes, actividades, notas y observaciones.
- * Solo corre contra localhost y fuera de producción.
+ * Solo corre contra localhost, salvo que se pida a propósito para una base de DEMO remota:
+ *   npm run db:semilla -- --permitir-remoto-demo
+ * y aun así se niega si la base tiene cuentas que no son de demo (@freire.test): nunca borra datos reales.
  * Todos los usuarios usan la contraseña SEMILLA_CLAVE de .env (no se imprime).
  * Usa el rol dueño; como el RLS está forzado también para él, fija al directivo como usuario.
  */
@@ -22,12 +24,25 @@ if (!url || !clave || clave.length < 10) {
   console.error('Faltan MIGRACIONES_DATABASE_URL o SEMILLA_CLAVE (mín. 10 caracteres) en .env.');
   process.exit(1);
 }
-if (process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1'].includes(new URL(url).hostname)) {
-  console.error('La semilla borra datos: solo se permite contra la base local.');
+const esLocal = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+const remotoDemo = process.argv.includes('--permitir-remoto-demo');
+if (process.env.NODE_ENV === 'production' || (!esLocal && !remotoDemo)) {
+  console.error('La semilla borra datos: solo se permite contra la base local (o con --permitir-remoto-demo en una base de demo).');
   process.exit(1);
 }
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+
+if (!esLocal) {
+  // Base remota: solo si TODAS las cuentas existentes son de demo. Así nunca se borra un colegio real.
+  const [{ n }] = await db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM "user" WHERE "email" NOT LIKE '%@freire.test'`;
+  if (Number(n) > 0) {
+    console.error(`La base tiene ${n} cuenta(s) que no son de demo. La semilla no corre aquí para no borrar datos reales.`);
+    await db.$disconnect();
+    process.exit(1);
+  }
+  console.log(`Cargando la DEMO en la base remota ${new URL(url).hostname} (solo datos ficticios)…`);
+}
 const ANIO = 2026;
 
 /* ---------- generador pseudoaleatorio con semilla fija (la demo siempre sale igual) ---------- */
@@ -52,6 +67,7 @@ const USUARIOS = {
   docente3: { email: 'docente3@freire.test', name: 'Prof. Marta Salgado (prueba)', rol: 'DOCENTE' },
   acudiente1: { email: 'acudiente1@freire.test', name: 'Carolina Ríos (prueba)', rol: 'ACUDIENTE' },
   acudiente2: { email: 'acudiente2@freire.test', name: 'Jorge Torres (prueba)', rol: 'ACUDIENTE' },
+  acudiente3: { email: 'wendy.gelis@freire.test', name: 'Wendy Gelis (prueba)', rol: 'ACUDIENTE' },
   estudiante1: { email: 'estudiante1@freire.test', name: 'Valentina Ríos (prueba)', rol: 'ESTUDIANTE' },
 } as const;
 type ClaveUsuario = keyof typeof USUARIOS;
@@ -112,7 +128,7 @@ const resumen = await db.$transaction(
     for (const [nombre, area] of NOMBRES_MATERIAS) materias[nombre] = (await tx.materia.create({ data: { nombre, area } })).id;
 
     const cursos: Record<string, string> = {};
-    for (const [nombre, grado] of [['3° A', 3], ['4° A', 4], ['5° A', 5]] as const) {
+    for (const [nombre, grado] of [['1° A', 1], ['3° A', 3], ['4° A', 4], ['5° A', 5], ['8° A', 8]] as const) {
       cursos[nombre] = (await tx.curso.create({ data: { nombre, grado, anio: ANIO } })).id;
     }
 
@@ -120,7 +136,8 @@ const resumen = await db.$transaction(
     const asignaciones: { docenteId: string; cursoId: string; materiaId: string }[] = [];
     const asignar = (d: ClaveUsuario, curso: string, ms: string[]) => ms.forEach((m) => asignaciones.push({ docenteId: uid[d], cursoId: cursos[curso], materiaId: materias[m] }));
     asignar('docente3', '3° A', NOMBRES_MATERIAS.map(([n]) => n)); // titular de 3°
-    for (const c of ['4° A', '5° A']) {
+    asignar('docente3', '1° A', NOMBRES_MATERIAS.map(([n]) => n)); // y de 1°
+    for (const c of ['4° A', '5° A', '8° A']) {
       asignar('docente1', c, ['Matemáticas', 'Ciencias Naturales']);
       asignar('docente2', c, ['Lengua Castellana', 'Ciencias Sociales', 'Inglés']);
       asignar('docente3', c, ['Educación Artística']);
@@ -131,6 +148,8 @@ const resumen = await db.$transaction(
     const LISTAS: Record<string, [string, string][]> = {
       '3° A': [['Samuel', 'Ríos Pardo'], ['Isabella', 'Castro Luna'], ['Matías', 'Ortega Vidal'], ['Sofía', 'Navarro Gil'], ['Emmanuel', 'Rojas Paz'], ['Antonella', 'Díaz Mora'], ['Thiago', 'Vargas Rey'], ['Mariana', 'Pineda Sol']],
       '4° A': [['Camila', 'Torres Ruiz'], ['Santiago', 'Cárdenas Gómez'], ['Luciana', 'Mendoza Arias'], ['Jerónimo', 'Peña Silva'], ['Salomé', 'Quintero Lara'], ['Daniel', 'Pérez Ochoa'], ['Gabriela', 'Fuentes Cano'], ['Juan José', 'Molina Rueda']],
+      '1° A': [['Adellyn', 'Galvis Gelis'], ['Emma', 'Castaño Ruiz'], ['Joaquín', 'Lozada Paz'], ['Victoria', 'Ospina Mar'], ['Santino', 'Rangel Oto'], ['Abril', 'Durán Sol']],
+      '8° A': [['Thiago', 'Galvis Gelis'], ['Daniela', 'Marín Cruz'], ['Felipe', 'Cortés Ayala'], ['Paula', 'Gaitán Ríos'], ['Andrés', 'Bernal Toro'], ['Laura', 'Vega Montes']],
       '5° A': [['Valentina', 'Ríos Pardo'], ['Brayan', 'Gómez Díaz'], ['María José', 'Herrera Lozano'], ['Sebastián', 'Acosta Mejía'], ['Valeria', 'Romero Prieto'], ['Nicolás', 'Suárez León'], ['Ana Sofía', 'Cabrera Duque'], ['Martín', 'Guzmán Rivas']],
     };
     const estudiantes: { id: string; nombre: string; cursoId: string; base: number }[] = [];
@@ -147,7 +166,8 @@ const resumen = await db.$transaction(
           },
         });
         // "Habilidad" base de cada estudiante: algunos quedan en riesgo para que la demo lo muestre.
-        const base = nombres === 'Brayan' || nombres === 'Jerónimo' || nombres === 'Thiago' ? entre(2.5, 2.9) : entre(3.4, 4.7);
+        const enRiesgo = ['Brayan Gómez Díaz', 'Jerónimo Peña Silva', 'Thiago Vargas Rey'].includes(`${nombres} ${apellidos}`);
+        const base = enRiesgo ? entre(2.5, 2.9) : nombres === 'Thiago' ? entre(3.6, 4.2) : entre(3.4, 4.7);
         estudiantes.push({ id: e.id, nombre: `${nombres} ${apellidos}`, cursoId: cursos[curso], base });
       }
     }
@@ -155,6 +175,8 @@ const resumen = await db.$transaction(
 
     await tx.acudienteEstudiante.createMany({
       data: [
+        { acudienteId: uid.acudiente3, estudianteId: porNombre('Adellyn Galvis'), parentesco: 'Madre' },
+        { acudienteId: uid.acudiente3, estudianteId: porNombre('Thiago Galvis'), parentesco: 'Madre' },
         { acudienteId: uid.acudiente1, estudianteId: porNombre('Valentina'), parentesco: 'Madre' },
         { acudienteId: uid.acudiente1, estudianteId: porNombre('Samuel'), parentesco: 'Madre' },
         { acudienteId: uid.acudiente2, estudianteId: porNombre('Camila'), parentesco: 'Padre' },
@@ -201,9 +223,9 @@ const resumen = await db.$transaction(
 
     // Una familia (acudiente ficticio) para cada estudiante que no tenga: así los comunicados muestran
     // "X de Y familias leyeron" con números realistas. Estas cuentas no se usan para entrar.
-    const conAcudiente = new Set(['Valentina', 'Samuel', 'Camila']);
+    const conAcudiente = new Set((await tx.acudienteEstudiante.findMany({ select: { estudianteId: true } })).map((v) => v.estudianteId));
     let nFamilia = 0;
-    for (const e of estudiantes.filter((x) => !conAcudiente.has(x.nombre.split(' ')[0]))) {
+    for (const e of estudiantes.filter((x) => !conAcudiente.has(x.id))) {
       nFamilia++;
       const email = `familia${String(nFamilia).padStart(2, '0')}@freire.test`;
       const apellido = e.nombre.split(' ').slice(-2, -1)[0] ?? 'Familia';
@@ -284,9 +306,9 @@ const resumen = await db.$transaction(
       recargoTipo: 'FIJO', recargoValor: 15000, descuentoHermanos: 10, descuentoProntoPago: 3, diaProntoPago: 2, diasRecordatorio: 3,
     };
     await tx.configPagos.create({ data: { id: 1, ...reglas } });
-    const TARIFAS: Record<number, { mensualidad: number; matricula: number }> = { 3: { mensualidad: 260000, matricula: 330000 }, 4: { mensualidad: 270000, matricula: 340000 }, 5: { mensualidad: 280000, matricula: 350000 } };
+    const TARIFAS: Record<number, { mensualidad: number; matricula: number }> = { 1: { mensualidad: 240000, matricula: 320000 }, 8: { mensualidad: 310000, matricula: 390000 }, 3: { mensualidad: 260000, matricula: 330000 }, 4: { mensualidad: 270000, matricula: 340000 }, 5: { mensualidad: 280000, matricula: 350000 } };
     await tx.tarifaGrado.createMany({ data: Object.entries(TARIFAS).map(([g, t]) => ({ grado: Number(g), ...t })) });
-    const gradoDe: Record<string, number> = { [cursos['3° A']]: 3, [cursos['4° A']]: 4, [cursos['5° A']]: 5 };
+    const gradoDe: Record<string, number> = { [cursos['1° A']]: 1, [cursos['8° A']]: 8, [cursos['3° A']]: 3, [cursos['4° A']]: 4, [cursos['5° A']]: 5 };
     const vinc = await tx.acudienteEstudiante.findMany({ select: { acudienteId: true, estudianteId: true, estudiante: { select: { codigo: true } } } });
     const hermanos = conDescuentoHermanos(vinc.map((v) => ({ acudienteId: v.acudienteId, estudianteId: v.estudianteId, codigo: v.estudiante.codigo })));
     const cobrosData = [];
@@ -304,7 +326,7 @@ const resumen = await db.$transaction(
     }
     await tx.cobro.createMany({ data: cobrosData });
     const cobrosDb = await tx.cobro.findMany({ select: { id: true, estudianteId: true, concepto: true, mes: true, valorBase: true, descuento: true, fechaLimite: true }, orderBy: [{ mes: 'asc' }] });
-    const deudores = new Set(['Brayan', 'Jerónimo', 'Thiago'].map(porNombre));
+    const deudores = new Set(['Brayan Gómez', 'Jerónimo Peña', 'Thiago Vargas'].map(porNombre));
     const deCarolina = new Set([porNombre('Valentina'), porNombre('Samuel')]);
     const MEDIOS = ['EFECTIVO', 'TRANSFERENCIA', 'NEQUI', 'TRANSFERENCIA', 'DAVIPLATA'] as const;
     let pagosCreados = 0;

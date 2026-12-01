@@ -10,7 +10,9 @@
  * - Genera una contraseña aleatoria y la escribe SOLO en ese archivo como DATABASE_URL
  *   (en Neon, con el endpoint "-pooler"). No la imprime.
  * - Verifica que el rol no pueda saltarse el RLS ni crear objetos.
- * Correr DESPUÉS de las migraciones (los permisos se dan sobre tablas que ya existen).
+ * Correr DESPUÉS de las migraciones (los permisos se dan sobre tablas que ya existen): si faltan, no hace nada.
+ * Todo va en UNA transacción: si algo falla, no queda un rol a medias.
+ * Si una corrida anterior dejó el rol creado sin guardar su contraseña, usa --recrear (lo borra y lo crea de nuevo).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -21,6 +23,7 @@ process.loadEnvFile(ARCHIVO);
 const ROL = process.env.ROL_APP ?? 'freire_app';
 if (!/^[a-z_][a-z0-9_]{2,40}$/.test(ROL)) throw new Error('ROL_APP inválido');
 const soloPermisos = process.argv.includes('--solo-permisos');
+const recrear = process.argv.includes('--recrear');
 
 const crudo = (process.env.MIGRACIONES_DATABASE_URL ?? '').replace(/^"|"$/g, '');
 if (!crudo) {
@@ -36,14 +39,38 @@ if (!esLocal) {
 const baseDatos = decodeURIComponent(urlDueno.pathname.slice(1));
 if (!/^[A-Za-z0-9_]+$/.test(baseDatos)) throw new Error('Nombre de base de datos inválido');
 
-const c = new pg.Client({ connectionString: urlDueno.toString() });
+const c = new pg.Client({ connectionString: urlDueno.toString(), connectionTimeoutMillis: 20_000 });
+process.on('uncaughtException', async (e) => { try { await c.query('ROLLBACK'); await c.end(); } catch {} console.error(`No se hizo ningún cambio: ${e instanceof Error ? e.message : e}`); process.exit(1); });
 await c.connect();
 
-const existe = (await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [ROL])).rowCount;
+// Las migraciones deben estar aplicadas (los permisos son sobre sus tablas).
+const { rows: [m] } = await c.query(`SELECT to_regclass('public."user"') IS NOT NULL AND to_regclass('public."pago"') IS NOT NULL AS ok`);
+if (!m.ok) {
+  console.error('La base no tiene las tablas todavía. Corre primero: npm run db:migrar');
+  await c.end();
+  process.exit(1);
+}
+
+let existe = (await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [ROL])).rowCount;
+await c.query('BEGIN');
+if (existe && recrear) {
+  // Quita los permisos que haya alcanzado a recibir y borra el rol (sin tocar datos).
+  for (const s of [
+    `REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${ROL}`,
+    `REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${ROL}`,
+    `REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${ROL}`,
+    `REVOKE ALL ON SCHEMA public FROM ${ROL}`,
+    `REVOKE ALL ON DATABASE "${baseDatos}" FROM ${ROL}`,
+    `DROP ROLE ${ROL}`,
+  ]) await c.query(s);
+  existe = 0;
+  console.log(`Rol ${ROL} anterior eliminado.`);
+}
 let clave: string | null = null;
 if (!soloPermisos) {
   if (existe) {
-    console.error(`El rol ${ROL} ya existe. Si lo creaste desde la consola de Neon, bórralo allí y vuelve a correr; si solo quieres re-aplicar permisos, usa --solo-permisos.`);
+    await c.query('ROLLBACK');
+    console.error(`El rol ${ROL} ya existe. Si una corrida anterior falló (o lo creaste desde la consola de Neon), vuelve a correr con --recrear; si solo quieres re-aplicar permisos, usa --solo-permisos.`);
     await c.end();
     process.exit(1);
   }
@@ -55,6 +82,7 @@ if (!soloPermisos) {
   ]);
   await c.query(rows[0].sql);
 } else if (!existe) {
+  await c.query('ROLLBACK');
   console.error(`El rol ${ROL} no existe todavía: corre el script sin --solo-permisos.`);
   await c.end();
   process.exit(1);
@@ -91,14 +119,17 @@ const v = await c.query(
    FROM pg_roles r WHERE rolname = $1`,
   [ROL],
 );
-await c.end();
 const r = v.rows[0];
 const bien = !r.rolsuper && !r.rolcreatedb && !r.rolcreaterole && !r.rolbypassrls && !r.rolreplication && r.membresias === 0 && !r.crea_en_public;
 console.table(v.rows);
 if (!bien) {
-  console.error('El rol quedó con privilegios de más. NO lo uses: revisa antes de continuar.');
+  await c.query('ROLLBACK');
+  await c.end();
+  console.error('El rol quedaba con privilegios de más: no se guardó nada. Revisa antes de continuar.');
   process.exit(1);
 }
+await c.query('COMMIT');
+await c.end();
 
 if (clave) {
   const urlApp = new URL(urlDueno.toString());
