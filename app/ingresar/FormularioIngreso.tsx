@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { authCliente } from '@/lib/authCliente.ts';
 
-export function FormularioIngreso() {
+export function FormularioIngreso({ sinMarco = false }: { sinMarco?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -29,7 +29,7 @@ export function FormularioIngreso() {
   }
 
   return (
-    <form onSubmit={enviar} className="space-y-4 rounded-2xl border border-carbon-200 bg-white p-6 shadow-sm">
+    <form onSubmit={enviar} className={sinMarco ? 'space-y-4' : 'space-y-4 rounded-2xl border border-carbon-200 bg-white p-6 shadow-sm'}>
       <label className="block">
         <span className="text-sm font-medium">Correo</span>
         <input

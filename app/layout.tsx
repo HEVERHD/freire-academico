@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import { headers } from 'next/headers';
 import './globals.css';
 import { RegistrarSW } from './RegistrarSW.tsx';
+
+// Tipografía servida desde el propio sitio (next/font la descarga al compilar): no rompe la CSP.
+const fuente = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], variable: '--fuente-marca', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Plataforma académica · Centro de Enseñanza Freire',
@@ -21,7 +25,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await headers(); // render dinámico: Next aplica el nonce de la CSP a sus scripts
   return (
-    <html lang="es">
+    <html lang="es" className={fuente.variable}>
       <body className="min-h-dvh">
         {children}
         <RegistrarSW />

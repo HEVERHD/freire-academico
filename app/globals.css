@@ -60,7 +60,19 @@
   --color-laurel-900: #1a4609;
   --color-laurel-950: #0a2d00;
 
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--fuente-marca), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --animate-flotar: flotar 6s ease-in-out infinite;
+  --animate-aparecer: aparecer 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes flotar {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes aparecer {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 body {
@@ -82,5 +94,13 @@ body {
   }
   .salto-pagina:last-child {
     break-after: auto;
+  }
+}
+
+/* Quien prefiere menos movimiento no ve animaciones decorativas. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-flotar,
+  .animate-aparecer {
+    animation: none;
   }
 }
