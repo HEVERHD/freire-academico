@@ -16,6 +16,7 @@
     "db:semilla": "node --experimental-transform-types prisma/semilla.ts",
     "db:rol-app": "node --experimental-transform-types scripts/rol-app.ts",
     "db:inicializar": "node --experimental-transform-types scripts/inicializar.ts",
+    "db:directivo": "node --experimental-transform-types scripts/directivo.ts",
     "gcp:secretos": "node --experimental-transform-types scripts/secretos-gcp.ts"
   },
   "dependencies": {
