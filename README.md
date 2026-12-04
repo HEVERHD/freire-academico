@@ -26,6 +26,8 @@ No hay registro público: las cuentas las crea el colegio.
 
 **Notas:** cada docente crea actividades con su peso dentro del periodo (taller 30 %, evaluación 40 %…). La planilla guarda cada nota al salir de la casilla, calcula el promedio en vivo y muestra el desempeño. Si los pesos no suman 100 %, se calcula el acumulado con lo registrado.
 
+**Importar estudiantes** (*Usuarios → Importar desde Excel*, solo directivo): «Lista rápida» matricula un curso pegando el listado tal como lo tiene el colegio (quita la numeración, ignora títulos y separa nombres y apellidos); «Plantilla completa» además crea las cuentas de los acudientes y los vincula. Siempre hay una vista previa editable, todo se guarda en una sola transacción y un listado importado dos veces no duplica a nadie. La lógica de lectura está en `lib/importar.ts`, con pruebas.
+
 **Recorrido guiado:** la primera vez en *Inicio* sale un recorrido general según el rol, y la primera vez en cada pantalla (Configuración, Usuarios, Pagos, planilla de notas, asistencia, comunicados, boletines, ficha del estudiante, notificaciones) uno que explica cómo se usa. Se puede omitir y repetir con el botón «?». El contenido está en `lib/recorridos.ts`; que ya se vio se guarda solo en el navegador.
 
 **Cerrar sesión** pide confirmación con un diálogo amable.

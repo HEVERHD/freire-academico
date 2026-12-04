@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { puede } from '@/lib/permisos.ts';
 import { listarUsuarios } from '@/lib/servidor/usuarios.ts';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
-import { EncabezadoPagina } from '../_ui/ui.tsx';
+import { BotonEnlace, EncabezadoPagina } from '../_ui/ui.tsx';
 import { GestionUsuarios } from './GestionUsuarios.tsx';
 
 export default async function Usuarios() {
@@ -13,7 +13,11 @@ export default async function Usuarios() {
   const d = await listarUsuarios(u);
   return (
     <>
-      <EncabezadoPagina titulo="Usuarios y estudiantes" subtitulo="Crea cuentas, vincula acudientes con sus estudiantes y administra el acceso." />
+      <EncabezadoPagina
+        titulo="Usuarios y estudiantes"
+        subtitulo="Crea cuentas, vincula acudientes con sus estudiantes y administra el acceso."
+        acciones={<span data-tour="usr-importar"><BotonEnlace href="/usuarios/importar">⤒ Importar desde Excel</BotonEnlace></span>}
+      />
       <GestionUsuarios yo={u.id} {...d} />
     </>
   );

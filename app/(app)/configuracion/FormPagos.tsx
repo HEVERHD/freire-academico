@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { accionGuardarReglasPago, accionGuardarTarifas } from '@/app/acciones.ts';
 import { MESES, pesos, type ReglasPago } from '@/lib/pagos.ts';
+import { nombreGrado } from '@/lib/grados.ts';
 
 const campo = 'mt-1 w-full rounded-lg border border-carbon-300 px-3 py-2 text-sm outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20';
 const etiqueta = 'text-xs font-semibold text-carbon-700';
@@ -89,10 +90,10 @@ export function FormPagos({ reglas, tarifas, grados }: { reglas: ReglasPago | nu
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {filas.map((f, i) => (
               <div key={f.grado} className="flex items-center gap-2 rounded-xl border border-carbon-200 p-2">
-                <span className="w-16 text-sm font-semibold text-carbon-800">Grado {f.grado}</span>
-                <input aria-label={`Mensualidad grado ${f.grado}`} placeholder="Mensualidad" inputMode="numeric" value={f.mensualidad}
+                <span className="w-24 text-sm font-semibold text-carbon-800">{nombreGrado(f.grado)}</span>
+                <input aria-label={`Mensualidad ${nombreGrado(f.grado)}`} placeholder="Mensualidad" inputMode="numeric" value={f.mensualidad}
                   onChange={(e) => setFilas((xs) => xs.map((x, j) => (j === i ? { ...x, mensualidad: e.target.value } : x)))} className={`${campo} mt-0 min-w-0`} />
-                <input aria-label={`Matrícula grado ${f.grado}`} placeholder="Matrícula" inputMode="numeric" value={f.matricula}
+                <input aria-label={`Matrícula ${nombreGrado(f.grado)}`} placeholder="Matrícula" inputMode="numeric" value={f.matricula}
                   onChange={(e) => setFilas((xs) => xs.map((x, j) => (j === i ? { ...x, matricula: e.target.value } : x)))} className={`${campo} mt-0 min-w-0`} />
               </div>
             ))}

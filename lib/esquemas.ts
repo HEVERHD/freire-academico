@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GRADO_MAX, GRADO_MIN } from './grados.ts';
 
 const nombre = z.string().trim().min(2, 'Mínimo 2 caracteres').max(80, 'Máximo 80 caracteres');
 const texto = (max: number) => z.string().trim().min(1, 'Obligatorio').max(max, `Máximo ${max} caracteres`);
@@ -81,7 +82,7 @@ export const MateriaSchema = z.object({ nombre: texto(60), area: z.string().trim
 export const MateriaActivaSchema = z.object({ id: z.uuid(), activa: z.boolean() }).strict();
 
 export const CursoSchema = z
-  .object({ nombre: z.string().trim().min(1).max(20), grado: z.coerce.number().int().min(0).max(13) })
+  .object({ nombre: z.string().trim().min(1).max(20), grado: z.coerce.number().int().min(GRADO_MIN).max(GRADO_MAX) })
   .strict();
 
 export const AsignacionSchema = z.object({ docenteId: z.string().min(1).max(64), cursoId: z.uuid(), materiaId: z.uuid() }).strict();
@@ -112,6 +113,45 @@ export const UsuarioNuevoSchema = z
     rol: z.enum(['DIRECTIVO', 'DOCENTE', 'ACUDIENTE', 'ESTUDIANTE']),
   })
   .strict();
+
+/** Importación masiva: hasta 800 estudiantes por envío, cada uno con su curso y, opcional, su acudiente. */
+export const ImportacionSchema = z
+  .object({
+    filas: z
+      .array(
+        z.object({
+          nombres: nombre,
+          apellidos: nombre,
+          /** Un curso que ya existe, o el nombre de uno de `cursosNuevos` */
+          cursoId: z.uuid('Curso inválido').optional(),
+          cursoNuevo: z.string().trim().min(1).max(20).optional(),
+          acudiente: z
+            .object({
+              nombre: z.string().trim().min(3, 'Mínimo 3 caracteres').max(80),
+              email: z.string().trim().max(160).email('Correo inválido'),
+              parentesco: z.string().trim().min(2).max(30),
+            })
+            .strict()
+            .optional(),
+        }).strict(),
+      )
+      .min(1, 'No hay estudiantes para importar')
+      .max(800, 'Máximo 800 estudiantes por vez'),
+    /** Cursos que se crean en la misma importación (p. ej. "Jardín" si el colegio aún no lo tenía) */
+    cursosNuevos: z
+      .array(z.object({ nombre: z.string().trim().min(1, 'Escribe el nombre del curso').max(20, 'Máximo 20 caracteres'), grado: z.number().int().min(GRADO_MIN).max(GRADO_MAX) }).strict())
+      .max(40)
+      .default([]),
+  })
+  .strict()
+  .superRefine((d, ctx) => {
+    const nuevos = new Set(d.cursosNuevos.map((c) => c.nombre.toLowerCase()));
+    if (nuevos.size !== d.cursosNuevos.length) ctx.addIssue({ code: 'custom', message: 'Hay cursos nuevos repetidos', path: ['cursosNuevos'] });
+    d.filas.forEach((f, i) => {
+      if (!f.cursoId === !f.cursoNuevo) ctx.addIssue({ code: 'custom', message: 'Cada estudiante necesita un curso', path: ['filas', i, 'cursoId'] });
+      else if (f.cursoNuevo && !nuevos.has(f.cursoNuevo.toLowerCase())) ctx.addIssue({ code: 'custom', message: 'Curso nuevo desconocido', path: ['filas', i, 'cursoNuevo'] });
+    });
+  });
 
 export const UsuarioIdSchema = z.object({ id: z.string().min(1).max(64) }).strict();
 export const UsuarioActivoSchema = z.object({ id: z.string().min(1).max(64), activo: z.boolean() }).strict();
@@ -172,7 +212,7 @@ export const ReglasPagoSchema = z
   .strict();
 
 export const TarifasSchema = z
-  .object({ tarifas: z.array(z.object({ grado: z.coerce.number().int().min(0).max(13), mensualidad: pesosZ, matricula: pesosZ.nullable() }).strict()).max(14) })
+  .object({ tarifas: z.array(z.object({ grado: z.coerce.number().int().min(GRADO_MIN).max(GRADO_MAX), mensualidad: pesosZ, matricula: pesosZ.nullable() }).strict()).max(GRADO_MAX - GRADO_MIN + 1) })
   .strict();
 
 export const PagoSchema = z

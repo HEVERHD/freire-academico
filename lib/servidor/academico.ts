@@ -36,7 +36,7 @@ import { filtroVisibles } from './repositorio.ts';
  */
 
 const num = (d: Prisma.Decimal | number) => Number(d.toString());
-const esDuplicado = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+export const esDuplicado = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
 /* ═════════════ Configuración ═════════════ */
 

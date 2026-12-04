@@ -150,12 +150,30 @@ export const SECCIONES: Seccion[] = [
     descripcion: 'Aquí das acceso a docentes y familias, y matriculas a los estudiantes.',
     pasos: {
       DIRECTIVO: [
+        { objetivo: 'usr-importar', titulo: 'Importar desde Excel', texto: 'Matricula un curso completo pegando su listado, o carga estudiantes y acudientes con la plantilla. Revisas todo antes de guardar.' },
         { objetivo: 'usr-nueva', titulo: 'Crear una cuenta', texto: 'Escribe nombre y correo, elige el rol y toca «Crear». Se genera una contraseña temporal para entregarla; al primer ingreso, la persona elige la suya.' },
         { objetivo: 'usr-buscar', titulo: 'Buscar y filtrar', texto: 'Encuentra a cualquier persona por nombre o correo, o muestra solo un rol.' },
         { objetivo: 'usr-acciones', titulo: '¿Olvidó su contraseña?', texto: '«Restablecer contraseña» genera una temporal nueva y cierra sus sesiones. «Desactivar» le quita el acceso sin borrar nada.' },
         { objetivo: 'usr-vincular', titulo: 'Vincular acudientes', texto: 'En cada acudiente eliges qué estudiantes tiene a cargo y el parentesco. Así ve las notas, la asistencia y los pagos de sus hijos.' },
         { objetivo: 'usr-pestanas', titulo: 'Matricular estudiantes', texto: 'En la pestaña «Estudiantes» matriculas a un estudiante nuevo, lo cambias de curso o le vinculas su cuenta.' },
         { objetivo: 'usr-matricular', titulo: 'Matricular', texto: 'Nombres, apellidos y curso. El código del estudiante se genera automáticamente.' },
+      ],
+    },
+  },
+  {
+    clave: 'importar',
+    ruta: /^\/usuarios\/importar$/,
+    icono: '📥',
+    nombre: 'Importar estudiantes',
+    descripcion: 'Matricula cursos completos desde los listados que ya tiene el colegio.',
+    pasos: {
+      DIRECTIVO: [
+        { objetivo: 'imp-modos', titulo: 'Dos formas de importar', texto: '«Lista rápida» matricula un curso pegando solo los nombres. «Plantilla completa» además crea las cuentas de los acudientes y los vincula con sus hijos.' },
+        { objetivo: 'imp-excel', titulo: 'Sube el Excel del colegio', texto: 'Lee todas las pestañas a la vez. Si en una pestaña la numeración vuelve a empezar en 1, la divide en grupos, y tú eliges el curso de cada uno.' },
+        { objetivo: 'imp-curso', titulo: 'O pega un solo curso', texto: 'Para un listado suelto: elige el curso y pega los nombres. Todos quedan matriculados en ese curso.' },
+        { objetivo: 'imp-plantilla', titulo: 'La plantilla', texto: 'Descárgala, llénala en Excel y pega las filas o sube el archivo guardado como CSV.' },
+        { objetivo: 'imp-pegar', titulo: 'Pega el listado', texto: 'Copia la columna desde Excel, con la numeración incluida: se quita sola. Los títulos como «Grado:» se ignoran.' },
+        { objetivo: 'imp-revisar', titulo: 'Revisa antes de guardar', texto: 'Verás una vista previa donde corriges nombres y apellidos, quitas filas y ves los errores. Nada se guarda hasta que confirmes.' },
       ],
     },
   },

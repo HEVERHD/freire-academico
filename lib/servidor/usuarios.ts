@@ -44,7 +44,7 @@ export const listarUsuarios = (u: Usuario) =>
       select: { id: true, nombres: true, apellidos: true, codigo: true, cursoId: true, usuarioId: true, curso: { select: { nombre: true } }, _count: { select: { acudientes: true } } },
     });
     const cfg = await tx.configuracion.findUnique({ where: { id: 1 }, select: { anioLectivo: true } });
-    const cursos = await tx.curso.findMany({ where: { anio: cfg?.anioLectivo }, orderBy: [{ grado: 'asc' }, { nombre: 'asc' }], select: { id: true, nombre: true } });
+    const cursos = await tx.curso.findMany({ where: { anio: cfg?.anioLectivo }, orderBy: [{ grado: 'asc' }, { nombre: 'asc' }], select: { id: true, nombre: true, grado: true } });
     return {
       usuarios: usuarios.map((x) => ({
         id: x.id, nombre: x.name, email: x.email, rol: x.rol as Rol, activo: x.activo, debeCambiarClave: x.debeCambiarClave,

@@ -12,6 +12,7 @@ import * as notif from '@/lib/servidor/notificaciones.ts';
 import * as pagos from '@/lib/servidor/pagos.ts';
 import { auth } from '@/lib/servidor/auth.ts';
 import * as cuentas from '@/lib/servidor/usuarios.ts';
+import * as imp from '@/lib/servidor/importar.ts';
 import { ejecutar, type DepsAccion } from '@/lib/servidor/acciones-core.ts';
 import { crearLimitador } from '@/lib/servidor/api.ts';
 import { crearEstudiante } from '@/lib/servidor/repositorio.ts';
@@ -69,6 +70,8 @@ export const accionUsuarioActivo = async (entrada: unknown) =>
 export const accionVincular = async (entrada: unknown) => correr('usuarios:gestionar', esq.VinculoSchema, entrada, cuentas.vincularAcudiente);
 export const accionDesvincular = async (entrada: unknown) => correr('usuarios:gestionar', esq.DesvinculoSchema, entrada, cuentas.desvincularAcudiente);
 export const accionCuentaEstudiante = async (entrada: unknown) => correr('usuarios:gestionar', esq.CuentaEstudianteSchema, entrada, cuentas.vincularCuentaEstudiante);
+/** Importa estudiantes (y acudientes) en una sola transacción. Las contraseñas temporales se devuelven una vez. */
+export const accionImportarEstudiantes = async (entrada: unknown) => correr('usuarios:gestionar', esq.ImportacionSchema, entrada, imp.importarEstudiantes);
 export const accionCambiarCurso = async (entrada: unknown) => correr('usuarios:gestionar', esq.CambioCursoSchema, entrada, cuentas.cambiarCurso);
 export const accionCrearEstudiante = async (entrada: unknown) =>
   correr('estudiantes:crear', esq.EstudianteNuevoSchema, entrada, crearEstudiante);

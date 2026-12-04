@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import {
   accionAsignar,
   accionCierrePeriodo,
@@ -13,7 +13,8 @@ import {
   accionMateriaActiva,
   accionQuitarAsignacion,
 } from '@/app/acciones.ts';
-import { redondear, type Escala, type Nivel, type PeriodoPeso } from '@/lib/calculos.ts';
+import { GRADOS, nombreGrado } from '@/lib/grados.ts';
+import { redondear, validarNiveles, type Escala, type Nivel, type PeriodoPeso } from '@/lib/calculos.ts';
 import type { Config } from '@/lib/servidor/academico.ts';
 import type { Resultado } from '@/lib/servidor/acciones-core.ts';
 
@@ -149,26 +150,135 @@ export function FormPeriodos({ periodos }: { periodos: PeriodoPeso[] }) {
 
 /* ---------- Niveles de desempeño ---------- */
 
+/** Colores de los niveles, de bajo a alto (variables del tema: se ven igual que el resto de la marca). */
+const COLORES_NIVEL = ['--color-marca-400', '--color-marca-200', '--color-dorado-300', '--color-dorado-200', '--color-laurel-200', '--color-laurel-400', '--color-laurel-600', '--color-laurel-800'];
+/** Reparte la gama (rojo → amarillo → verde) entre los niveles que haya: el más bajo rojo, el más alto verde. */
+const colorNivel = (i: number, total: number) =>
+  `var(${COLORES_NIVEL[total === 1 ? 6 : Math.round((i * (COLORES_NIVEL.length - 2)) / (total - 1))]})`;
+
+/**
+ * Niveles de desempeño como cortes sobre la escala: cada nivel solo define hasta dónde llega; el siguiente
+ * empieza justo después. Así es imposible dejar huecos o cruces. Los cortes se arrastran en la barra
+ * (o con las flechas del teclado) o se escriben.
+ */
 export function FormNiveles({ niveles, escala }: { niveles: Nivel[]; escala: Escala }) {
   const { pendiente, mensaje, guardar } = useGuardar();
-  const [filas, setFilas] = useState(niveles.map((n) => ({ nombre: n.nombre, desde: String(n.desde), hasta: String(n.hasta) })));
-  const cambiar = (i: number, k: 'nombre' | 'desde' | 'hasta', v: string) => setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, [k]: v } : f)));
+  const { minima: min, maxima: max, decimales } = escala;
+  const paso = 1 / 10 ** decimales;
+  const fmt = (n: number) => n.toFixed(decimales);
+  const [filas, setFilas] = useState(() =>
+    [...niveles].sort((a, b) => a.desde - b.desde).map((n) => ({ nombre: n.nombre, hasta: fmt(n.hasta) })));
+  const [prueba, setPrueba] = useState(escala.aprobatoria);
+  const barra = useRef<HTMLDivElement>(null);
+
+  // "Desde" de cada nivel: el mínimo de la escala o justo después del anterior. El último siempre llega al máximo.
+  const tramos = filas.map((f, i) => ({ ...f, hastaN: i === filas.length - 1 ? max : Number(f.hasta.replace(',', '.')) }));
+  const conDesde = tramos.map((t, i) => ({ ...t, desde: i === 0 ? min : redondear(tramos[i - 1].hastaN + paso, decimales) }));
+  const pos = (v: number) => `${Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100))}%`;
+
+  const errores = [
+    ...(filas.some((f) => !f.nombre.trim()) ? ['Cada nivel necesita un nombre.'] : []),
+    ...(conDesde.some((t) => !Number.isFinite(t.hastaN)) ? ['Revisa los números: usa punto o coma decimal.'] : []),
+    ...(conDesde.some((t, i) => Number.isFinite(t.hastaN) && t.hastaN < t.desde && i < filas.length) ? ['Un nivel quedó sin espacio: su tope es menor que su inicio.'] : []),
+    ...(conDesde.some((t) => t.hastaN > max) ? [`Ningún nivel puede pasar de ${max}.`] : []),
+  ];
+  const valido = !errores.length && !validarNiveles(conDesde.map((t, i) => ({ nombre: t.nombre, desde: t.desde, hasta: t.hastaN, orden: i })), escala).length;
+
+  const fijarCorte = (i: number, v: number) => {
+    const inf = conDesde[i].desde;
+    const sup = (i + 1 < filas.length - 1 ? conDesde[i + 1].hastaN : max) - paso;
+    const limpio = redondear(Math.min(sup, Math.max(inf, v)), decimales);
+    setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, hasta: fmt(limpio) } : f)));
+  };
+  const arrastrar = (i: number) => (ev: React.PointerEvent) => {
+    ev.preventDefault();
+    const caja = barra.current!.getBoundingClientRect();
+    const mover = (e: PointerEvent) => fijarCorte(i, min + ((e.clientX - caja.left) / caja.width) * (max - min) - paso);
+    const soltar = () => { window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+  };
+  const agregar = () => {
+    // Parte en dos el nivel más ancho.
+    const anchos = conDesde.map((t) => t.hastaN - t.desde);
+    const i = anchos.indexOf(Math.max(...anchos));
+    const medio = redondear((conDesde[i].desde + conDesde[i].hastaN) / 2, decimales);
+    setFilas((fs) => [...fs.slice(0, i), { nombre: 'Nuevo nivel', hasta: fmt(medio) }, ...fs.slice(i)]);
+  };
+  const nivelDePrueba = conDesde.findIndex((t) => prueba >= t.desde && prueba <= t.hastaN);
+
   return (
-    <Seccion tour="cfg-niveles" titulo="Niveles de desempeño" descripcion={`Rangos que deben cubrir toda la escala (${escala.minima} – ${escala.maxima}) sin huecos.`}>
+    <Seccion tour="cfg-niveles" titulo="Niveles de desempeño" descripcion={`Cómo se llama cada tramo de la escala (${min} a ${max}). Arrastra los cortes de la barra o escribe hasta dónde llega cada nivel.`}>
+      {/* Barra de la escala con los cortes arrastrables */}
+      <div className="px-2 pb-6 pt-1">
+        <div ref={barra} className="relative h-10 select-none rounded-xl bg-carbon-100">
+          {conDesde.map((t, i) => (
+            <div key={i} className="absolute inset-y-0 flex items-center justify-center overflow-hidden px-1 text-xs font-bold text-carbon-950 first:rounded-l-xl last:rounded-r-xl"
+              style={{ left: pos(t.desde), right: i === filas.length - 1 ? 0 : `calc(100% - ${pos(conDesde[i + 1].desde)})`, background: colorNivel(i, filas.length) }}>
+              <span className="truncate rounded bg-white/75 px-1.5">{t.nombre || '…'}</span>
+            </div>
+          ))}
+          {conDesde.slice(0, -1).map((t, i) => (
+            <button key={i} type="button" role="slider" aria-label={`Corte entre ${t.nombre} y ${filas[i + 1].nombre}`}
+              aria-valuemin={min} aria-valuemax={max} aria-valuenow={t.hastaN}
+              onPointerDown={arrastrar(i)}
+              onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); fijarCorte(i, t.hastaN - paso); } if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); fijarCorte(i, t.hastaN + paso); } }}
+              className="group absolute inset-y-[-6px] z-10 w-4 -translate-x-1/2 cursor-ew-resize touch-none outline-none"
+              style={{ left: pos(conDesde[i + 1].desde) }}>
+              <span className="mx-auto block h-full w-1.5 rounded-full bg-carbon-950 shadow ring-2 ring-white transition group-hover:w-2 group-focus-visible:ring-marca-600" />
+              <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-carbon-700 tabular-nums">{fmt(t.hastaN)}</span>
+            </button>
+          ))}
+          <span className="pointer-events-none absolute inset-y-[-4px] w-0 border-l-2 border-dashed border-carbon-950/60" style={{ left: pos(escala.aprobatoria) }} title={`Aprueba desde ${escala.aprobatoria}`} />
+        </div>
+        <div className="mt-1 flex justify-between text-[11px] text-carbon-500 tabular-nums"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
+      </div>
+
+      {/* Un renglón por nivel */}
       <ul className="space-y-2">
-        {filas.map((f, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-2">
-            <input value={f.nombre} onChange={(e) => cambiar(i, 'nombre', e.target.value)} aria-label="Nombre del nivel" className={`${campo} mt-0 flex-1`} />
-            <input value={f.desde} onChange={(e) => cambiar(i, 'desde', e.target.value)} aria-label="Desde" inputMode="decimal" className={`${campo} mt-0 w-20 text-right`} />
-            <span className="text-carbon-500">–</span>
-            <input value={f.hasta} onChange={(e) => cambiar(i, 'hasta', e.target.value)} aria-label="Hasta" inputMode="decimal" className={`${campo} mt-0 w-20 text-right`} />
-            <button type="button" onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))} aria-label="Quitar nivel" className="px-2 text-carbon-500 hover:text-marca-700">✕</button>
+        {conDesde.map((t, i) => (
+          <li key={i} className="flex items-center gap-2 rounded-xl border border-carbon-200 p-2">
+            <span aria-hidden className="h-8 w-2 shrink-0 rounded-full" style={{ background: colorNivel(i, filas.length) }} />
+            <input value={t.nombre} maxLength={30} placeholder="Nombre del nivel" onChange={(e) => setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, nombre: e.target.value } : f)))}
+              aria-label={`Nombre del nivel ${i + 1}`} className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1.5 text-sm font-semibold text-carbon-950 outline-none hover:border-carbon-200 focus:border-marca-600" />
+            <span className="shrink-0 text-xs text-carbon-500 tabular-nums">de{' '}<b className="text-carbon-800">{fmt(t.desde)}</b>{' '}a</span>
+            {i === filas.length - 1 ? (
+              <span className="w-16 shrink-0 text-right text-sm font-bold text-carbon-800 tabular-nums">{fmt(max)}</span>
+            ) : (
+              <input value={t.hasta} inputMode="decimal" aria-label={`Hasta dónde llega ${t.nombre}`}
+                onChange={(e) => setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, hasta: e.target.value } : f)))}
+                onBlur={() => Number.isFinite(t.hastaN) && fijarCorte(i, t.hastaN)}
+                className="w-16 shrink-0 rounded-lg border border-carbon-300 px-2 py-1.5 text-right text-sm font-bold tabular-nums outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20" />
+            )}
+            <button type="button" disabled={filas.length === 1} title="Quitar nivel: el tramo pasa al nivel vecino" aria-label={`Quitar ${t.nombre}`}
+              onClick={() => setFilas((fs) => (i === fs.length - 1 ? fs.slice(0, -1) : fs.filter((_, j) => j !== i)))}
+              className="shrink-0 rounded px-2 py-1 text-carbon-400 hover:bg-carbon-100 hover:text-marca-700 disabled:opacity-30">✕</button>
           </li>
         ))}
       </ul>
+
+      {/* Probar una nota */}
+      <div className="mt-4 rounded-xl bg-carbon-50 p-3">
+        <label className="flex flex-wrap items-center gap-3 text-sm text-carbon-700">
+          <span className="font-semibold">Prueba una nota</span>
+          <input type="range" min={min} max={max} step={paso} value={prueba} onChange={(e) => setPrueba(Number(e.target.value))} className="min-w-32 flex-1 accent-marca-600" />
+          <span className="tabular-nums">
+            <b className="text-carbon-950">{fmt(prueba)}</b> →{' '}
+            {nivelDePrueba >= 0 ? (
+              <b className="rounded px-1.5 py-0.5 text-carbon-950" style={{ background: colorNivel(nivelDePrueba, filas.length) }}>{conDesde[nivelDePrueba].nombre || '…'}</b>
+            ) : '—'}
+            <span className={`ml-2 text-xs font-semibold ${prueba >= escala.aprobatoria ? 'text-laurel-700' : 'text-marca-700'}`}>{prueba >= escala.aprobatoria ? 'aprueba' : 'no aprueba'}</span>
+          </span>
+        </label>
+      </div>
+
+      {errores.length ? <ul role="alert" className="mt-3 space-y-1 rounded-lg bg-marca-50 px-3 py-2 text-sm text-marca-800">{errores.map((e) => <li key={e}>⚠ {e}</li>)}</ul> : null}
+
       <div className="mt-3 flex justify-between gap-3">
-        <button type="button" onClick={() => setFilas((fs) => [...fs, { nombre: '', desde: '', hasta: '' }])} className={botonSecundario}>+ Nivel</button>
-        <button type="button" disabled={pendiente} onClick={() => guardar(() => accionGuardarNiveles({ niveles: filas }))} className={botonPrimario}>Guardar niveles</button>
+        <button type="button" onClick={agregar} disabled={filas.length >= 8} className={botonSecundario}>+ Nivel</button>
+        <button type="button" disabled={pendiente || !valido}
+          onClick={() => guardar(() => accionGuardarNiveles({ niveles: conDesde.map((t) => ({ nombre: t.nombre.trim(), desde: fmt(t.desde), hasta: fmt(t.hastaN) })) }))}
+          className={botonPrimario}>Guardar niveles</button>
       </div>
       <Mensaje m={mensaje} />
     </Seccion>
@@ -224,7 +334,7 @@ export function FormCursos({ cursos }: { cursos: { id: string; nombre: string; g
         {cursos.map((c) => (
           <li key={c.id} className="rounded-xl border border-carbon-200 px-3 py-2">
             <p className="font-bold text-carbon-950">{c.nombre}</p>
-            <p className="text-xs text-carbon-600">Grado {c.grado} · {c.estudiantes} estudiantes</p>
+            <p className="text-xs text-carbon-600">{nombreGrado(c.grado)} · {c.estudiantes} estudiantes</p>
           </li>
         ))}
       </ul>
@@ -238,7 +348,7 @@ export function FormCursos({ cursos }: { cursos: { id: string; nombre: string; g
         }}
       >
         <input name="nombre" required placeholder='Nombre (ej. "5° B")' className={`${campo} mt-0 flex-1`} />
-        <input name="grado" required placeholder="Grado" inputMode="numeric" className={`${campo} mt-0 w-24`} />
+        <select name="grado" required defaultValue="" aria-label="Grado" className={`${campo} mt-0 w-36`}><option value="" disabled>Grado…</option>{GRADOS.map((g) => <option key={g.grado} value={g.grado}>{g.nombre}</option>)}</select>
         <button disabled={pendiente} className={botonPrimario}>Agregar</button>
       </form>
       <Mensaje m={mensaje} />
