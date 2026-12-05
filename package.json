@@ -17,7 +17,8 @@
     "db:rol-app": "node --experimental-transform-types scripts/rol-app.ts",
     "db:inicializar": "node --experimental-transform-types scripts/inicializar.ts",
     "db:directivo": "node --experimental-transform-types scripts/directivo.ts",
-    "gcp:secretos": "node --experimental-transform-types scripts/secretos-gcp.ts"
+    "fotos": "node --experimental-transform-types scripts/fotos.ts",
+    "gcp:secretos":"node --experimental-transform-types scripts/secretos-gcp.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

@@ -21,9 +21,9 @@ export function BotonesDemo({ cuentas }: { cuentas: { rol: Rol; quien: string; d
   const [entrando, iniciar] = useTransition();
   useCarga(entrando, 'Entrando…', 'Preparando tu panel.');
   return (
-    <section aria-labelledby="titulo-demo" className="mb-6 rounded-2xl border-2 border-dashed border-dorado-300 bg-dorado-50 p-4">
-      <h2 id="titulo-demo" className="text-sm font-bold text-carbon-950">Modo presentación</h2>
-      <p className="mb-3 text-xs text-carbon-700">Entra con un clic como cada perfil. Datos 100 % ficticios.</p>
+    <section aria-labelledby="titulo-demo" className="mb-6 rounded-2xl border-2 border-dashed border-dorado-300 bg-dorado-50 p-4 dark:border-dorado-700 dark:bg-dorado-950/40">
+      <h2 id="titulo-demo" className="text-sm font-bold text-carbon-950 dark:text-dorado-100">Modo presentación</h2>
+      <p className="mb-3 text-xs text-carbon-700 dark:text-dorado-200/80">Entra con un clic como cada perfil. Datos 100 % ficticios.</p>
       <div className="grid grid-cols-2 gap-2">
         {cuentas.map((c) => (
           <button

@@ -97,11 +97,31 @@ body {
   }
 }
 
+/* Landing: aparecer al hacer scroll (app/_ui/Animaciones.tsx agrega/quita .revelar-oculto). */
+[data-revelar] {
+  transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.revelar-oculto {
+  opacity: 0;
+  transform: translateY(28px);
+}
+@keyframes barra { from { width: 0; } to { width: 100%; } }
+
+/* Desfile de fotos de la comunidad (lista duplicada: -50% = una vuelta completa). */
+@keyframes desfile { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.desfile-pista {
+  animation: desfile 45s linear infinite;
+}
+
 /* Quien prefiere menos movimiento no ve animaciones decorativas. */
 @media (prefers-reduced-motion: reduce) {
   .animate-flotar,
-  .animate-aparecer {
+  .animate-aparecer,
+  .desfile-pista {
     animation: none;
+  }
+  .desfile {
+    overflow-x: auto;
   }
 }
 
