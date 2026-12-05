@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { Rol } from '@/lib/permisos.ts';
 import { accionEntrarDemo } from './acciones-demo.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 const ESTILO: Record<Rol, string> = {
   DIRECTIVO: 'bg-marca-600 text-white',
@@ -17,7 +18,8 @@ export function BotonesDemo({ cuentas }: { cuentas: { rol: Rol; quien: string; d
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState<Rol | null>(null);
-  const [, iniciar] = useTransition();
+  const [entrando, iniciar] = useTransition();
+  useCarga(entrando, 'Entrando…', 'Preparando tu panel.');
   return (
     <section aria-labelledby="titulo-demo" className="mb-6 rounded-2xl border-2 border-dashed border-dorado-300 bg-dorado-50 p-4">
       <h2 id="titulo-demo" className="text-sm font-bold text-carbon-950">Modo presentación</h2>

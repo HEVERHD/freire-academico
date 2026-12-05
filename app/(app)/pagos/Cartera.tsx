@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { accionAnularPago, accionEnviarRecordatorios, accionGenerarCobros, accionRegistrarPago } from '@/app/acciones.ts';
 import { pesos, type EstadoCobro } from '@/lib/pagos.ts';
 import type { CobroVista } from '@/lib/servidor/pagos.ts';
 import { ChipEstado } from './ChipEstado.tsx';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 interface Fila {
   estudianteId: string;
@@ -23,6 +24,7 @@ const boton = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-
 export function AccionesCartera({ anio, sinCobros, mes }: { anio: number; sinCobros: boolean; mes: number }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Generando cobros…', 'Calculando mensualidades y descuentos.');
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   return (
     <div className="flex flex-col items-end gap-2">
@@ -62,6 +64,112 @@ export function AccionesCartera({ anio, sinCobros, mes }: { anio: number; sinCob
   );
 }
 
+/* ═════════════ Pago rápido ═════════════ */
+
+type Medio = 'EFECTIVO' | 'TRANSFERENCIA' | 'NEQUI' | 'DAVIPLATA' | 'OTRO';
+export const MEDIOS: { valor: Medio; texto: string }[] = [
+  { valor: 'EFECTIVO', texto: 'Efectivo' },
+  { valor: 'TRANSFERENCIA', texto: 'Transferencia' },
+  { valor: 'NEQUI', texto: 'Nequi' },
+  { valor: 'DAVIPLATA', texto: 'Daviplata' },
+  { valor: 'OTRO', texto: 'Otro' },
+];
+const CLAVE_MEDIO = 'freire.medioRapido';
+const oyentesMedio = new Set<() => void>();
+const leerMedio = (): Medio => {
+  const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(CLAVE_MEDIO);
+  return MEDIOS.some((m) => m.valor === v) ? (v as Medio) : 'EFECTIVO';
+};
+
+/** Medio con el que se registran los pagos rápidos (se recuerda en este navegador). */
+export function useMedioRapido(): [Medio, (m: Medio) => void] {
+  const medio = useSyncExternalStore((o) => { oyentesMedio.add(o); return () => oyentesMedio.delete(o); }, leerMedio, () => 'EFECTIVO' as Medio);
+  const fijar = (m: Medio) => { localStorage.setItem(CLAVE_MEDIO, m); oyentesMedio.forEach((o) => o()); };
+  return [medio, fijar];
+}
+
+export function SelectorMedio() {
+  const [medio, setMedio] = useMedioRapido();
+  return (
+    <label className="flex items-center gap-2 text-xs font-semibold text-carbon-600">
+      <span className="whitespace-nowrap">Pago rápido en</span>
+      <select value={medio} onChange={(e) => setMedio(e.target.value as Medio)} aria-label="Medio de los pagos rápidos"
+        className="rounded-lg border border-carbon-300 bg-white px-2 py-1.5 text-sm font-semibold text-carbon-900">
+        {MEDIOS.map((m) => <option key={m.valor} value={m.valor}>{m.texto}</option>)}
+      </select>
+    </label>
+  );
+}
+
+interface Hecho { pagoId: string; recibo: number; nombre: string; descripcion: string; valor: number }
+
+/**
+ * "✓ Pagó" en un toque: registra el saldo completo con fecha de hoy y el medio preferido, genera el recibo
+ * y muestra un aviso con «Deshacer» (anula ese recibo; queda registrado como anulado, nunca se borra).
+ */
+export function usePagoRapido(hoy: string) {
+  const router = useRouter();
+  const [medio] = useMedioRapido();
+  const [pendiente, iniciar] = useTransition();
+  const [hecho, setHecho] = useState<Hecho | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [enCurso, setEnCurso] = useState<string | null>(null);
+  useCarga(pendiente, enCurso ?? 'Registrando pago…');
+  const reloj = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(reloj.current), []);
+  const mostrar = (h: Hecho | null) => {
+    clearTimeout(reloj.current);
+    setHecho(h);
+    if (h) reloj.current = setTimeout(() => setHecho(null), 8000);
+  };
+
+  const pagar = useCallback((cobro: CobroVista, nombre: string) => {
+    setError(null);
+    setEnCurso('Registrando pago…');
+    iniciar(async () => {
+      const r = await accionRegistrarPago({ cobroId: cobro.id, valor: cobro.saldo, fecha: hoy, medio, referencia: '' });
+      if (!r.ok) { setError(r.campos ? Object.values(r.campos)[0] : r.error); return; }
+      mostrar({ pagoId: r.datos.id, recibo: r.datos.recibo, nombre, descripcion: cobro.descripcion, valor: cobro.saldo });
+      router.refresh();
+    });
+  }, [hoy, medio, router]);
+
+  const deshacer = () => {
+    if (!hecho) return;
+    const h = hecho;
+    mostrar(null);
+    setEnCurso('Deshaciendo…');
+    iniciar(async () => {
+      const r = await accionAnularPago({ id: h.pagoId });
+      if (!r.ok) setError(r.error);
+      router.refresh();
+    });
+  };
+
+  const aviso = hecho || error ? (
+    <div role="status" aria-live="polite" className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {error ? (
+        <div className="flex max-w-md items-center gap-3 rounded-2xl bg-marca-700 px-4 py-3 text-sm text-white shadow-xl">
+          <span>⚠ {error}</span>
+          <button type="button" onClick={() => setError(null)} className="rounded-lg px-2 py-1 font-semibold hover:bg-white/15">Cerrar</button>
+        </div>
+      ) : hecho ? (
+        <div className="flex max-w-lg items-center gap-3 rounded-2xl bg-carbon-950 px-4 py-3 text-sm text-white shadow-xl">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-laurel-600 font-bold">✓</span>
+          <span className="min-w-0">
+            <b className="block truncate">{hecho.nombre}</b>
+            <span className="text-carbon-300">{hecho.descripcion} · {pesos(hecho.valor)} · Recibo N.º {hecho.recibo}</span>
+          </span>
+          <button type="button" onClick={deshacer} className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 font-semibold hover:bg-white/20">Deshacer</button>
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+
+  return { pagar, pendiente, aviso };
+}
+
 const FILTROS: { clave: 'TODOS' | EstadoCobro; texto: string }[] = [
   { clave: 'TODOS', texto: 'Todos' },
   { clave: 'VENCIDO', texto: 'Vencidos' },
@@ -74,6 +182,7 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
   const [filtro, setFiltro] = useState<'TODOS' | EstadoCobro>('TODOS');
   const [busqueda, setBusqueda] = useState('');
   const [pagando, setPagando] = useState<Fila | null>(null);
+  const rapido = usePagoRapido(hoy);
   const visibles = useMemo(
     () => filas.filter((f) => f.cobro && (filtro === 'TODOS' || f.cobro.estado === filtro) && `${f.nombre} ${f.acudiente} ${f.codigo}`.toLowerCase().includes(busqueda.trim().toLowerCase())),
     [filas, filtro, busqueda],
@@ -90,8 +199,11 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
             </button>
           ))}
         </div>
-        <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar estudiante o acudiente" aria-label="Buscar"
-          className="w-full rounded-lg border border-carbon-300 bg-white px-3 py-2 text-sm sm:ml-auto sm:w-64" />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+          <SelectorMedio />
+          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar estudiante o acudiente" aria-label="Buscar"
+            className="w-full rounded-lg border border-carbon-300 bg-white px-3 py-2 text-sm sm:w-64" />
+        </div>
       </div>
       <ul className="divide-y divide-carbon-100 overflow-hidden rounded-2xl border border-carbon-200 bg-white shadow-sm">
         {visibles.length === 0 ? <li className="px-4 py-8 text-center text-sm text-carbon-600">Nada que mostrar con ese filtro.</li> : null}
@@ -116,7 +228,13 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
                 <span className="text-sm font-bold text-carbon-900 tabular-nums">{c.estado === 'PAGADO' ? pesos(c.pagado) : pesos(c.saldo)}</span>
               </div>
               {c.estado !== 'PAGADO' ? (
-                <button type="button" data-tour={i === 0 ? 'pag-registrar' : undefined} onClick={() => setPagando(f)} className="rounded-lg bg-marca-600 px-3 py-2 text-xs font-semibold text-white hover:bg-marca-700">Registrar pago</button>
+                <div data-tour={i === 0 ? 'pag-registrar' : undefined} className="flex items-center gap-1">
+                  <button type="button" disabled={rapido.pendiente} onClick={() => rapido.pagar(c, f.nombre)}
+                    title={`Marcar como pagado: ${pesos(c.saldo)} hoy`}
+                    className="rounded-lg bg-laurel-600 px-3 py-2 text-xs font-bold text-white hover:bg-laurel-700 disabled:opacity-60">✓ Pagó</button>
+                  <button type="button" onClick={() => setPagando(f)} title="Abono, otra fecha, medio o referencia"
+                    className="rounded-lg border border-carbon-300 px-2.5 py-2 text-xs font-semibold text-carbon-700 hover:bg-carbon-100">Más…</button>
+                </div>
               ) : (
                 <AnularUltimo cobro={c} />
               )}
@@ -125,13 +243,15 @@ export function TablaCartera({ filas, hoy, etiqueta }: { filas: Fila[]; hoy: str
         })}
       </ul>
       {pagando ? <RegistrarPago fila={pagando} hoy={hoy} etiqueta={etiqueta} onCerrar={() => setPagando(null)} /> : null}
+      {rapido.aviso}
     </div>
   );
 }
 
-function AnularUltimo({ cobro }: { cobro: CobroVista }) {
+export function AnularUltimo({ cobro }: { cobro: CobroVista }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Anulando recibo…');
   const ultimo = cobro.pagos.filter((p) => !p.anulado).at(-1);
   if (!ultimo) return null;
   return (
@@ -142,9 +262,10 @@ function AnularUltimo({ cobro }: { cobro: CobroVista }) {
   );
 }
 
-function RegistrarPago({ fila, hoy, etiqueta, onCerrar }: { fila: Fila; hoy: string; etiqueta: string; onCerrar: () => void }) {
+export function RegistrarPago({ fila, hoy, etiqueta, onCerrar }: { fila: { nombre: string; cobro: CobroVista | null }; hoy: string; etiqueta: string; onCerrar: () => void }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Registrando pago…');
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<{ id: string; recibo: number } | null>(null);
   const c = fila.cobro!;

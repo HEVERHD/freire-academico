@@ -189,10 +189,11 @@ export const SECCIONES: Seccion[] = [
     pasos: {
       DIRECTIVO: [
         { objetivo: 'pag-generar', titulo: 'Generar los cobros del año', texto: 'Al iniciar el año, un clic crea la matrícula y las mensualidades de cada estudiante con las reglas de Configuración. Si ya existen, no se duplican.' },
+        { objetivo: 'pag-vistas', titulo: 'Por mes o el año completo', texto: '«Año completo» muestra a cada estudiante con todos sus meses en una cuadrícula: verde pagado, rojo vencido. Toca una casilla para marcarla.' },
         { objetivo: 'pag-meses', titulo: 'Elige el mes', texto: 'Cambia entre la matrícula y cada mes para ver su cartera.' },
         { objetivo: 'pag-metricas', titulo: 'El mes en números', texto: 'Lo recaudado, lo que falta por cobrar, cuántas familias están al día y la cartera vencida del año.' },
         { objetivo: 'pag-filtros', titulo: 'Filtra la cartera', texto: 'Vencidos, pendientes, abonados o pagados. También puedes buscar por estudiante o acudiente.' },
-        { objetivo: 'pag-registrar', titulo: 'Registrar un pago', texto: 'Escribe el valor y el medio de pago. El recibo numerado se genera al instante y la familia lo ve en su cuenta. Si te equivocas, lo puedes anular.' },
+        { objetivo: 'pag-registrar', titulo: 'Marcar que ya pagó', texto: 'Los pagos se reciben por fuera (efectivo, transferencia, Nequi…). «✓ Pagó» lo marca en un toque con el valor completo de hoy y genera el recibo; si fue un error, toca «Deshacer». «Más…» es para abonos, otra fecha o la referencia de una transferencia.' },
         { objetivo: 'pag-recordatorios', titulo: 'Recordatorios', texto: 'Avisa a las familias con pagos vencidos o por vencer. Les llega a la campanita.' },
         { objetivo: 'pag-excel', titulo: 'Descargar en Excel', texto: 'La cartera del mes, lista para abrir en Excel.' },
       ],

@@ -21,6 +21,7 @@ import {
 import type { ResultadoImportacion } from '@/lib/servidor/importar.ts';
 import { GRADOS, gradoDeTexto, nombreGrado } from '@/lib/grados.ts';
 import { ErrorXlsx, leerXlsx } from '@/lib/xlsx.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 type Curso = { id: string; nombre: string; grado?: number };
 type CursoNuevo = { nombre: string; grado: number };
@@ -61,6 +62,8 @@ export function Importador({ cursos: existentes }: { cursos: Curso[] }) {
     [existentes, cursosNuevos],
   );
   const [leyendo, setLeyendo] = useState(false);
+  useCarga(pendiente, 'Importando estudiantes…', 'Creando las matrículas. No cierres esta ventana.');
+  useCarga(leyendo, 'Leyendo el Excel…', 'Revisando todas las pestañas.');
 
   // En la plantilla, cada fila trae su curso escrito: se empareja con los cursos del colegio.
   const cursoDe = (f: FilaImportada) => (porFila ? buscarCurso(f.curso ?? '', cursos) : cursos.find((c) => c.id === cursoId));

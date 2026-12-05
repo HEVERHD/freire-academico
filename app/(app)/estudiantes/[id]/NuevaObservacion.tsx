@@ -4,11 +4,13 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { accionCrearObservacion } from '@/app/acciones.ts';
 import { TIPO_OBSERVACION } from '@/lib/formato.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 export function NuevaObservacion({ estudianteId }: { estudianteId: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Guardando observación…');
   return (
     <form
       data-tour="fic-nueva-obs"

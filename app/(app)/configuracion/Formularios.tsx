@@ -17,6 +17,7 @@ import { GRADOS, nombreGrado } from '@/lib/grados.ts';
 import { redondear, validarNiveles, type Escala, type Nivel, type PeriodoPeso } from '@/lib/calculos.ts';
 import type { Config } from '@/lib/servidor/academico.ts';
 import type { Resultado } from '@/lib/servidor/acciones-core.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 /* ---------- piezas comunes ---------- */
 
@@ -28,6 +29,7 @@ const botonSecundario = 'rounded-lg border border-carbon-300 px-3 py-1.5 text-sm
 function useGuardar() {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Guardando cambios…');
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const guardar = (fn: () => Promise<Resultado<unknown>>, exito = 'Guardado.') =>
     iniciar(async () => {

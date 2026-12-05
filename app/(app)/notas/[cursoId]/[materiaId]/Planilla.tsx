@@ -5,6 +5,7 @@ import { useMemo, useRef, useState, useTransition } from 'react';
 import { accionBorrarActividad, accionCrearActividad, accionEditarActividad, accionGuardarNota } from '@/app/acciones.ts';
 import { formatearNota, notaPeriodo, promedioPonderado, redondear, validarNota, type Escala, type Nivel, type PeriodoPeso } from '@/lib/calculos.ts';
 import { nombreNivel, tonoNota } from '@/lib/formato.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 interface Props {
   cursoId: string;
@@ -213,6 +214,7 @@ function EncabezadoActividad({ actividad: a, editable, onAviso }: { actividad: P
   const router = useRouter();
   const [editando, setEditando] = useState(false);
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Guardando actividad…');
   if (editando) {
     return (
       <form
@@ -270,6 +272,7 @@ function EncabezadoActividad({ actividad: a, editable, onAviso }: { actividad: P
 function NuevaActividad({ onCrear, pesoSugerido }: { onCrear: (d: { nombre: string; peso: string; fecha: string }) => Promise<string | null>; pesoSugerido: number }) {
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Creando actividad…');
   return (
     <form
       data-tour="nts-nueva"

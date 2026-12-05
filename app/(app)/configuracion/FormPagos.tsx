@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { accionGuardarReglasPago, accionGuardarTarifas } from '@/app/acciones.ts';
 import { MESES, pesos, type ReglasPago } from '@/lib/pagos.ts';
 import { nombreGrado } from '@/lib/grados.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 const campo = 'mt-1 w-full rounded-lg border border-carbon-300 px-3 py-2 text-sm outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20';
 const etiqueta = 'text-xs font-semibold text-carbon-700';
@@ -18,6 +19,7 @@ export function FormPagos({ reglas, tarifas, grados }: { reglas: ReglasPago | nu
   const router = useRouter();
   const r = reglas ?? PREDETERMINADO;
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Guardando reglas de pago…');
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const [recargo, setRecargo] = useState(r.recargoTipo);
   const [filas, setFilas] = useState(() => grados.map((g) => {

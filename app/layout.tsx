@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google';
 import { headers } from 'next/headers';
 import './globals.css';
 import { RegistrarSW } from './RegistrarSW.tsx';
+import { ModalCarga } from './_ui/Carga.tsx';
 
 // Tipografía servida desde el propio sitio (next/font la descarga al compilar): no rompe la CSP.
 const fuente = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], variable: '--fuente-marca', display: 'swap' });
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es" className={fuente.variable}>
       <body className="min-h-dvh">
         {children}
+        <ModalCarga />
         <RegistrarSW />
       </body>
     </html>

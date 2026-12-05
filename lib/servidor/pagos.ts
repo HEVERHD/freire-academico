@@ -245,7 +245,46 @@ export const anularPago = (u: Usuario, id: string) =>
   conUsuario(u.id, async (tx) => {
     const r = await tx.pago.updateMany({ where: { id, anulado: false }, data: { anulado: true } });
     if (r.count === 0) throw new ErrorUsuario('Pago no encontrado o ya anulado.', 404);
+    // La familia ya recibió "Pago recibido": se le avisa que ese recibo quedó anulado, para que no haya confusión.
+    const p = await tx.pago.findUnique({ where: { id }, select: { recibo: true, cobro: { select: { estudianteId: true, descripcion: true, estudiante: { select: { nombres: true } } } } } });
+    if (p) {
+      const familias = await familiasDe(tx, [p.cobro.estudianteId]);
+      await avisar(tx, familias.get(p.cobro.estudianteId) ?? [], {
+        tipo: 'PAGO',
+        titulo: `Recibo anulado · ${p.cobro.descripcion}`,
+        cuerpo: `${p.cobro.estudiante.nombres}: el recibo N.º ${p.recibo} se anuló (registrado por error). Tu estado de cuenta ya está actualizado.`,
+        enlace: '/pagos',
+      });
+    }
     return { ok: true };
+  });
+
+/* ═════════════ Tablero del año (directivo) ═════════════ */
+
+/** Una fila por estudiante y una casilla por cobro del año (0 = matrícula, 1–12 = mensualidades). */
+export const tableroAnio = (u: Usuario, anio: number) =>
+  conUsuario(u.id, async (tx) => {
+    const r = await reglasTx(tx);
+    const hoy = hoyBogota();
+    if (!r) return { reglas: null, hoy, anio, meses: [] as number[], filas: [] };
+    const estudiantes = await tx.estudiante.findMany({
+      where: { activo: true },
+      orderBy: [{ curso: { grado: 'asc' } }, { apellidos: 'asc' }],
+      select: { id: true, codigo: true, nombres: true, apellidos: true, curso: { select: { nombre: true } }, acudientes: { select: { acudiente: { select: { name: true } } } } },
+    });
+    const cobros = (await tx.cobro.findMany({ where: { anio }, select: SEL_COBRO })) as CobroDb[];
+    const porEstudiante = Map.groupBy(cobros, (c) => c.estudianteId);
+    const meses = [...new Set([0, ...mesesCobrables(r), ...cobros.map((c) => c.mes)])].sort((a, b) => a - b);
+    const filas = estudiantes.map((e) => {
+      const suyos = (porEstudiante.get(e.id) ?? []).map((c) => vista(c, r, hoy));
+      return {
+        estudianteId: e.id, codigo: e.codigo, nombre: `${e.apellidos}, ${e.nombres}`, curso: e.curso?.nombre ?? '—',
+        acudiente: e.acudientes.map((a) => a.acudiente.name).join(', ') || '—',
+        cobros: suyos,
+        vencido: suyos.filter((c) => c.estado === 'VENCIDO').reduce((s, c) => s + c.saldo, 0),
+      };
+    });
+    return { reglas: r, hoy, anio, meses, filas };
   });
 
 /* ═════════════ Recordatorios ═════════════ */

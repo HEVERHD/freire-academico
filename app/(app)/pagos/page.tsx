@@ -4,13 +4,14 @@ import { notFound, redirect } from 'next/navigation';
 import { MESES, mesesCobrables, pesos } from '@/lib/pagos.ts';
 import { puede } from '@/lib/permisos.ts';
 import { leerConfig } from '@/lib/servidor/academico.ts';
-import { cartera, estadoDeCuenta } from '@/lib/servidor/pagos.ts';
+import { cartera, estadoDeCuenta, tableroAnio } from '@/lib/servidor/pagos.ts';
 import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
 import { BotonEnlace, EncabezadoPagina, Metrica, Tarjeta, Vacio } from '../_ui/ui.tsx';
 import { AccionesCartera, TablaCartera } from './Cartera.tsx';
 import { ChipEstado } from './ChipEstado.tsx';
+import { TableroAnio } from './Tablero.tsx';
 
-export default async function Pagos({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+export default async function Pagos({ searchParams }: { searchParams: Promise<{ mes?: string; vista?: string }> }) {
   const u = await usuarioDeHeaders(await headers());
   if (!u) redirect('/ingresar');
   if (!puede(u.rol, 'pagos:ver')) notFound();
@@ -18,7 +19,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
 
   const cfg = await leerConfig(u);
   const anio = cfg.anioLectivo;
-  const { mes: m } = await searchParams;
+  const { mes: m, vista } = await searchParams;
   const primero = await cartera(u, anio, 0);
   if (!primero.reglas) {
     return (
@@ -30,6 +31,34 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
     );
   }
   const meses = [0, ...mesesCobrables(primero.reglas)];
+  const vistas = (
+    <div data-tour="pag-vistas" role="tablist" aria-label="Vista" className="mb-4 inline-flex rounded-xl bg-carbon-100 p-1">
+      {([['mes', 'Por mes'], ['anio', 'Año completo']] as const).map(([v, t]) => (
+        <Link key={v} role="tab" aria-selected={(vista === 'anio') === (v === 'anio')} href={v === 'anio' ? '/pagos?vista=anio' : '/pagos'}
+          className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${(vista === 'anio') === (v === 'anio') ? 'bg-white text-carbon-950 shadow-sm' : 'text-carbon-600 hover:text-carbon-900'}`}>
+          {t}
+        </Link>
+      ))}
+    </div>
+  );
+  if (vista === 'anio') {
+    const t = await tableroAnio(u, anio);
+    return (
+      <>
+        <EncabezadoPagina
+          titulo="Pagos y cartera"
+          subtitulo={`Todo el ${anio} de un vistazo. Toca una casilla para marcarla como pagada o ver su recibo.`}
+          acciones={<AccionesCartera anio={anio} sinCobros={primero.resumen!.cobrosGenerados === 0} mes={0} />}
+        />
+        {vistas}
+        {primero.resumen!.cobrosGenerados === 0 ? (
+          <Vacio>Aún no hay cobros del {anio}. Usa «Generar cobros del año» para crearlos con la configuración actual.</Vacio>
+        ) : (
+          <TableroAnio filas={t.filas} meses={t.meses} hoy={t.hoy} anio={anio} />
+        )}
+      </>
+    );
+  }
   const mesActual = Number(primero.hoy.slice(5, 7));
   const porDefecto = meses.includes(mesActual) ? mesActual : meses.filter((x) => x > 0 && x <= mesActual).at(-1) ?? meses[0];
   const mes = m !== undefined && meses.includes(Number(m)) ? Number(m) : porDefecto;
@@ -44,6 +73,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
         subtitulo={`Se paga hasta el día ${d.reglas!.diaLimite} de cada mes. La mora no bloquea boletines ni el acceso.`}
         acciones={<AccionesCartera anio={anio} sinCobros={r.cobrosGenerados === 0} mes={mes} />}
       />
+      {vistas}
       <nav data-tour="pag-meses" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Meses">
         {meses.map((x) => (
           <Link

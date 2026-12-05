@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { accionCambiarClave } from '@/app/acciones.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 const campo = 'mt-1 w-full rounded-lg border border-carbon-300 px-3 py-2 outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20';
 
@@ -11,6 +12,7 @@ export function FormularioClave({ obligatorio }: { obligatorio: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Actualizando tu contraseña…');
   return (
     <form
       className="space-y-4 rounded-2xl border border-carbon-200 bg-white p-6 shadow-sm"

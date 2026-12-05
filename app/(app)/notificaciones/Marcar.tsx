@@ -3,10 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { accionMarcarNotificaciones } from '@/app/acciones.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 export function MarcarTodas() {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Actualizando…');
   return (
     <button
       type="button"

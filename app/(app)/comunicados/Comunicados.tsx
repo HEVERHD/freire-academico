@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { accionBorrarComunicado, accionConfirmarLectura, accionPublicarComunicado } from '@/app/acciones.ts';
 import { fechaCorta } from '@/lib/formato.ts';
 import type { ComunicadoVista } from '@/lib/servidor/comunicados.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
 
 const campo = 'mt-1 w-full rounded-lg border border-carbon-300 bg-white px-3 py-2 text-sm outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20';
 
@@ -13,6 +14,7 @@ export function NuevoComunicado({ cursos, puedeColegio }: { cursos: { id: string
   const [alcance, setAlcance] = useState<'COLEGIO' | 'CURSO'>(puedeColegio ? 'COLEGIO' : 'CURSO');
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Publicando comunicado…', 'Las familias lo verán en sus notificaciones.');
   return (
     <form
       data-tour="com-nuevo"
@@ -72,6 +74,7 @@ export function NuevoComunicado({ cursos, puedeColegio }: { cursos: { id: string
 export function TarjetaComunicado({ c, puedeBorrar, esFamilia }: { c: ComunicadoVista; puedeBorrar: boolean; esFamilia: boolean }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Actualizando…');
   const [error, setError] = useState<string | null>(null);
   const e = c.estadisticas;
   const pct = e && e.total ? Math.round((e.leidos / e.total) * 100) : 0;
