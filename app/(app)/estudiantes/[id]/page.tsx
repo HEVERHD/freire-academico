@@ -10,6 +10,10 @@ import { usuarioDeHeaders } from '@/lib/servidor/sesion.ts';
 import { GraficaEvolucion } from '../../_ui/GraficaEvolucion.tsx';
 import { AnilloNota, BotonEnlace, PastillaNota, Tarjeta, Vacio } from '../../_ui/ui.tsx';
 import { NuevaObservacion } from './NuevaObservacion.tsx';
+import { listarTareas } from '@/lib/servidor/tareas.ts';
+import { hoyBogota } from '@/lib/asistencia.ts';
+import { BotonAsignarTarea } from '../../tareas/BotonAsignarTarea.tsx';
+import { FilaTarea } from '../../tareas/ListaTareas.tsx';
 import Link from 'next/link';
 
 export default async function FichaEstudiante({ params }: { params: Promise<{ id: string }> }) {
@@ -24,6 +28,8 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
   const actual = periodoActual(f.cfg);
   const familia = u.rol === 'ACUDIENTE' || u.rol === 'ESTUDIANTE';
   const a = f.asistencia.resumen;
+  const tareas = puede(u.rol, 'tareas:ver') ? await listarTareas(u, { estudianteId: e.id }) : [];
+  const staff = puede(u.rol, 'tareas:asignar');
 
   return (
     <>
@@ -52,6 +58,7 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
         </div>
         <div data-tour="fic-boletin" className="mt-4 flex flex-wrap gap-2">
           <BotonEnlace href={`/boletin/${e.id}${actual ? `?periodo=${actual.id}` : ''}`}>Ver boletín</BotonEnlace>
+          {staff ? <BotonAsignarTarea estudiante={{ id: e.id, nombre: `${e.nombres} ${e.apellidos}` }} cursoId={e.cursoId} hoy={hoyBogota()} /> : null}
         </div>
       </Tarjeta>
 
@@ -176,6 +183,17 @@ export default async function FichaEstudiante({ params }: { params: Promise<{ id
             </ul>
           </Tarjeta>
           {puede(u.rol, 'observaciones:crear') ? <NuevaObservacion estudianteId={e.id} /> : null}
+          {tareas.length ? (
+            <Tarjeta className="overflow-hidden" tour="fic-tareas">
+              <div className="flex items-center justify-between px-4 pt-4 sm:px-5">
+                <h2 className="font-semibold text-carbon-950">Tareas</h2>
+                <Link href={`/tareas?estudiante=${e.id}`} className="text-sm font-semibold text-marca-700 hover:underline">Ver todas</Link>
+              </div>
+              <ul className="mt-2 divide-y divide-carbon-100">
+                {tareas.slice(0, 5).map((t) => <FilaTarea key={t.id} t={t} staff={staff} conEstudiante={false} />)}
+              </ul>
+            </Tarjeta>
+          ) : null}
         </div>
       </div>
     </>

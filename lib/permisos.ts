@@ -21,19 +21,22 @@ export type Accion =
   | 'comunicados:publicar'
   | 'pagos:gestionar'
   | 'pagos:ver'
+  | 'tareas:ver'
+  | 'tareas:asignar'
+  | 'tareas:entregar'
   | 'cuenta:propia';
 
-const TODOS: readonly Accion[] = ['estudiantes:ver', 'cursos:ver', 'notas:ver', 'boletines:ver', 'cuenta:propia'];
+const TODOS: readonly Accion[] = ['estudiantes:ver', 'cursos:ver', 'notas:ver', 'boletines:ver', 'tareas:ver', 'cuenta:propia'];
 
 const MATRIZ: Record<Rol, readonly Accion[]> = {
   DIRECTIVO: [
     ...TODOS, 'estudiantes:crear', 'notas:editar', 'observaciones:crear', 'asistencia:tomar',
     'boletines:curso', 'exportar', 'configuracion:editar', 'usuarios:gestionar', 'comunicados:publicar',
-    'pagos:gestionar', 'pagos:ver',
+    'pagos:gestionar', 'pagos:ver', 'tareas:asignar',
   ],
-  DOCENTE: [...TODOS, 'notas:editar', 'observaciones:crear', 'asistencia:tomar', 'exportar', 'comunicados:publicar'],
-  ACUDIENTE: [...TODOS, 'pagos:ver'],
-  ESTUDIANTE: TODOS,
+  DOCENTE: [...TODOS, 'notas:editar', 'observaciones:crear', 'asistencia:tomar', 'exportar', 'comunicados:publicar', 'tareas:asignar'],
+  ACUDIENTE: [...TODOS, 'pagos:ver', 'tareas:entregar'],
+  ESTUDIANTE: [...TODOS, 'tareas:entregar'],
 };
 
 export const puede = (rol: Rol, accion: Accion): boolean => MATRIZ[rol].includes(accion);

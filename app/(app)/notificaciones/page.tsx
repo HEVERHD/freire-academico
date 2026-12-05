@@ -14,6 +14,7 @@ const ICONO = {
   COMUNICADO: { icono: '📢', clase: 'bg-carbon-100 text-carbon-800' },
   BOLETIN: { icono: '📄', clase: 'bg-laurel-50 text-laurel-800' },
   PAGO: { icono: '💳', clase: 'bg-dorado-50 text-dorado-800' },
+  TAREA: { icono: '📝', clase: 'bg-marca-50 text-marca-800' },
 } as const;
 
 export default async function Notificaciones() {

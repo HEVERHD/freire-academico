@@ -13,3 +13,6 @@ lib/generated/
 
 # Fotos originales (con metadatos): solo locales. Las optimizadas de public/fotos van al repo PRIVADO.
 fotos-originales/
+
+# Evidencias de tareas en desarrollo (en producción van a un bucket privado)
+.almacen/

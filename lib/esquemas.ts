@@ -226,3 +226,41 @@ export const PagoSchema = z
   .strict();
 
 export const GenerarCobrosSchema = z.object({ anio: z.coerce.number().int().min(2020).max(2100) }).strict();
+
+/* ---------- Tareas de recuperación ---------- */
+const fecha = z.iso.date('Fecha inválida');
+
+/** Asignar la misma tarea a uno o varios estudiantes (p. ej. todos los ausentes del día). */
+export const TareaSchema = z
+  .object({
+    estudianteIds: z.array(z.uuid()).min(1, 'Elige al menos un estudiante').max(60),
+    materiaId: z.uuid().optional(),
+    fechaFalta: fecha.optional(),
+    titulo: z.string().trim().min(3, 'Mínimo 3 caracteres').max(120, 'Máximo 120 caracteres'),
+    instrucciones: z.string().trim().min(1, 'Escribe qué debe hacer').max(2000, 'Máximo 2000 caracteres'),
+    fechaLimite: fecha,
+  })
+  .strict()
+  .refine((d) => !d.fechaFalta || d.fechaLimite >= d.fechaFalta, { message: 'La fecha de entrega no puede ser antes de la falta', path: ['fechaLimite'] });
+
+export const TareaEdicionSchema = z
+  .object({
+    id: z.uuid(),
+    titulo: z.string().trim().min(3, 'Mínimo 3 caracteres').max(120, 'Máximo 120 caracteres'),
+    instrucciones: z.string().trim().min(1, 'Escribe qué debe hacer').max(2000, 'Máximo 2000 caracteres'),
+    fechaLimite: fecha,
+  })
+  .strict();
+
+export const EntregaSchema = z.object({ id: z.uuid(), comentario: z.string().trim().max(600, 'Máximo 600 caracteres').optional().default('') }).strict();
+
+export const RevisionSchema = z
+  .object({
+    id: z.uuid(),
+    decision: z.enum(['APROBAR', 'DEVOLVER']),
+    comentario: z.string().trim().max(600, 'Máximo 600 caracteres').optional().default(''),
+  })
+  .strict()
+  .refine((d) => d.decision === 'APROBAR' || d.comentario.length >= 3, { message: 'Cuéntale a la familia qué debe corregir', path: ['comentario'] });
+
+export const MateriasTareaSchema = z.object({ cursoId: z.uuid().nullable().optional() }).strict();

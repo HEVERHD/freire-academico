@@ -13,6 +13,7 @@ function itemsPara(u: Usuario): ItemNav[] {
   if (puede(u.rol, 'notas:editar')) items.push({ href: '/notas', texto: 'Notas' });
   if (puede(u.rol, 'asistencia:tomar')) items.push({ href: '/asistencia', texto: 'Asistencia' });
   if (u.rol === 'DIRECTIVO' || u.rol === 'DOCENTE') items.push({ href: '/estudiantes', texto: 'Estudiantes' });
+  if (puede(u.rol, 'tareas:ver')) items.push({ href: '/tareas', texto: 'Tareas' });
   items.push({ href: '/comunicados', texto: 'Comunicados' });
   items.push({ href: '/boletines', texto: 'Boletines' });
   if (puede(u.rol, 'pagos:ver')) items.push({ href: '/pagos', texto: 'Pagos' });

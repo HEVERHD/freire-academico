@@ -340,6 +340,82 @@ test('solo el directivo cambia periodos, niveles y materias', { skip: omitir }, 
   assert.equal(p?.cerrado, true);
 });
 
+/* ---------- Tareas de recuperación ---------- */
+
+const tarea = (id: string, estudianteId: string, autorId: string, extra: Record<string, unknown> = {}) => ({
+  id, estudianteId, autorId, titulo: 'Taller', instrucciones: 'Hacer', fechaLimite: new Date('2026-12-20'), ...extra,
+});
+const archivo = (tareaId: string, subidoPor: string, intento = 1) => ({
+  tareaId, intento, subidoPor, nombre: 'f.jpg', tipo: 'image/jpeg', tamano: 10, clave: `tareas/${tareaId}/${crypto.randomUUID()}.jpg`,
+});
+
+test('tareas: el docente asigna solo a sus estudiantes y materias, a su nombre; las familias no asignan', { skip: omitir }, async () => {
+  const t1 = crypto.randomUUID();
+  await como(U.doc1, (tx) => tx.tarea.create({ data: tarea(t1, E.a, U.doc1, { materiaId: M.mat }) }));
+  // otra materia que no dicta en ese curso, estudiante de otro curso, a nombre de otro, o como familia
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.create({ data: tarea(crypto.randomUUID(), E.a, U.doc1, { materiaId: M.esp }) })));
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.create({ data: tarea(crypto.randomUUID(), E.c, U.doc1) })));
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.create({ data: tarea(crypto.randomUUID(), E.a, U.doc2) })));
+  await assert.rejects(como(U.acu1, (tx) => tx.tarea.create({ data: tarea(crypto.randomUUID(), E.a, U.acu1) })));
+  // ya entregada no se puede crear
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.create({ data: tarea(crypto.randomUUID(), E.a, U.doc1, { estado: 'APROBADA' }) })));
+  // visibilidad
+  assert.equal(await como(U.acu1, (tx) => tx.tarea.count({ where: { id: t1 } })), 1);
+  assert.equal(await como(U.est1, (tx) => tx.tarea.count({ where: { id: t1 } })), 1);
+  assert.equal(await como(U.acu2, (tx) => tx.tarea.count({ where: { id: t1 } })), 0);
+  assert.equal(await como(U.doc2, (tx) => tx.tarea.count({ where: { id: t1 } })), 1); // también dicta en C6
+  assert.equal(await como(U.dir, (tx) => tx.tarea.count({ where: { id: t1 } })), 1);
+  await dueno.tarea.deleteMany({ where: { id: t1 } });
+});
+
+test('tareas: la familia sube evidencia y entrega; no edita la revisión ni aprueba', { skip: omitir }, async () => {
+  const t = crypto.randomUUID();
+  await como(U.doc1, (tx) => tx.tarea.create({ data: tarea(t, E.a, U.doc1) }));
+  const entregar = (quien: string) => como(quien, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'ENTREGADA', entregadaPor: quien, entregadaEn: new Date() } }));
+  // sin archivos no se puede entregar
+  await assert.rejects(entregar(U.acu1));
+  // docentes y familias ajenas no suben archivos; el acudiente sí, a su nombre
+  await assert.rejects(como(U.doc1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.doc1) })));
+  await assert.rejects(como(U.acu2, (tx) => tx.archivoTarea.create({ data: archivo(t, U.acu2) })));
+  await assert.rejects(como(U.acu1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.est1) })));
+  await assert.rejects(como(U.acu1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.acu1, 2) }))); // intento que no existe
+  await como(U.acu1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.acu1) }));
+  assert.equal(await como(U.acu2, (tx) => tx.archivoTarea.count({ where: { tareaId: t } })), 0);
+  assert.equal(await como(U.doc1, (tx) => tx.archivoTarea.count({ where: { tareaId: t } })), 1);
+  // máximo 5 por intento
+  for (let i = 0; i < 4; i++) await como(U.acu1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.acu1) }));
+  await assert.rejects(como(U.acu1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.acu1) })));
+  // la familia no puede aprobarse ni cambiar el enunciado
+  await assert.rejects(como(U.acu1, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'APROBADA' } })));
+  await assert.rejects(como(U.acu1, (tx) => tx.tarea.update({ where: { id: t }, data: { titulo: 'otro' } })));
+  // entregar a nombre de otro: no
+  await assert.rejects(como(U.acu1, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'ENTREGADA', entregadaPor: U.est1, entregadaEn: new Date() } })));
+  await entregar(U.acu1);
+  // la familia avisa al docente autor (y a nadie más)
+  // createMany (sin RETURNING): la familia puede avisar, pero no leer la notificación del docente
+  await como(U.acu1, (tx) => tx.notificacion.createMany({ data: [{ usuarioId: U.doc1, tipo: 'TAREA', titulo: 'x', cuerpo: 'x', enlace: `/tareas/${t}` }] }));
+  await assert.rejects(como(U.acu1, (tx) => tx.notificacion.createMany({ data: { usuarioId: U.doc2, tipo: 'TAREA', titulo: 'x', cuerpo: 'x' } })));
+  await assert.rejects(como(U.acu1, (tx) => tx.notificacion.createMany({ data: { usuarioId: U.doc1, tipo: 'NOTA', titulo: 'x', cuerpo: 'x' } })));
+  // ya entregada: no se suben ni se quitan archivos
+  await assert.rejects(como(U.acu1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.acu1) })));
+  assert.equal((await como(U.acu1, (tx) => tx.archivoTarea.deleteMany({ where: { tareaId: t } }))).count, 0);
+  // el docente no puede alterar la entrega; devuelve (nuevo intento) a su nombre
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.update({ where: { id: t }, data: { comentarioEntrega: 'x' } })));
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'DEVUELTA', revisadaPor: U.doc2, revisadaEn: new Date(), intento: 2 } })));
+  await assert.rejects(como(U.doc1, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'DEVUELTA', revisadaPor: U.doc1, revisadaEn: new Date() } }))); // sin nuevo intento
+  await como(U.doc1, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'DEVUELTA', revisadaPor: U.doc1, revisadaEn: new Date(), intento: 2, comentarioRevision: 'Falta el 5' } }));
+  // nuevo intento: sube y entrega otra vez; luego se aprueba
+  await como(U.est1, (tx) => tx.archivoTarea.create({ data: archivo(t, U.est1, 2) }));
+  await entregar(U.est1);
+  await como(U.dir, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'APROBADA', revisadaPor: U.dir, revisadaEn: new Date() } }));
+  // aprobada: nadie la reabre
+  await assert.rejects(como(U.dir, (tx) => tx.tarea.update({ where: { id: t }, data: { estado: 'DEVUELTA', revisadaPor: U.dir, revisadaEn: new Date(), intento: 3 } })));
+  // el docente no la borra si ya hay archivos; el directivo sí
+  assert.equal((await como(U.doc1, (tx) => tx.tarea.deleteMany({ where: { id: t } }))).count, 0);
+  assert.equal((await como(U.dir, (tx) => tx.tarea.deleteMany({ where: { id: t } }))).count, 1);
+  await dueno.notificacion.deleteMany({ where: { usuarioId: { in: [U.doc1, U.doc2] } } });
+});
+
 test('el rol de la app no puede saltarse el RLS ni hacer DDL', { skip: omitir }, async () => {
   const [r] = await app.$queryRaw<{ rolbypassrls: boolean; rolsuper: boolean; crea: boolean }[]>`
     SELECT rolbypassrls, rolsuper, has_schema_privilege(current_user, 'public', 'CREATE') AS crea

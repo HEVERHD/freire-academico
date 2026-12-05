@@ -10,6 +10,7 @@ import * as asis from '@/lib/servidor/asistencia.ts';
 import * as comu from '@/lib/servidor/comunicados.ts';
 import * as notif from '@/lib/servidor/notificaciones.ts';
 import * as pagos from '@/lib/servidor/pagos.ts';
+import * as tareas from '@/lib/servidor/tareas.ts';
 import { auth } from '@/lib/servidor/auth.ts';
 import * as cuentas from '@/lib/servidor/usuarios.ts';
 import * as imp from '@/lib/servidor/importar.ts';
@@ -102,3 +103,15 @@ export const accionRegistrarPago = async (entrada: unknown) => correr('pagos:ges
 export const accionAnularPago = async (entrada: unknown) => correr('pagos:gestionar', esq.IdUuidSchema, entrada, (u, d) => pagos.anularPago(u, d.id));
 export const accionEnviarRecordatorios = async (entrada: unknown) =>
   correr('pagos:gestionar', z.object({}).strict(), entrada, (u) => pagos.enviarRecordatorios(u));
+
+/* Tareas de recuperación (la subida de archivos va por /api/tareas/:id/archivos) */
+export const accionAsignarTarea = async (entrada: unknown) => correr('tareas:asignar', esq.TareaSchema, entrada, tareas.asignarTarea);
+export const accionEditarTarea = async (entrada: unknown) => correr('tareas:asignar', esq.TareaEdicionSchema, entrada, tareas.editarTarea);
+export const accionRevisarTarea = async (entrada: unknown) => correr('tareas:asignar', esq.RevisionSchema, entrada, tareas.revisarTarea);
+export const accionEliminarTarea = async (entrada: unknown) =>
+  correr('tareas:asignar', esq.IdUuidSchema, entrada, (u, d) => tareas.eliminarTarea(u, d.id));
+export const accionEntregarTarea = async (entrada: unknown) => correr('tareas:entregar', esq.EntregaSchema, entrada, tareas.entregarTarea);
+export const accionQuitarArchivo = async (entrada: unknown) =>
+  correr('tareas:entregar', esq.IdUuidSchema, entrada, (u, d) => tareas.quitarArchivo(u, d.id));
+export const accionMateriasTarea = async (entrada: unknown) =>
+  ejecutar(deps, 'tareas:asignar', esq.MateriasTareaSchema, entrada, (u, d) => tareas.materiasParaTarea(u, d.cursoId ?? null));

@@ -15,6 +15,8 @@ import {
 import { DESCRIPCION_ROL, NOMBRE_ROL, ROLES, type Rol } from '@/lib/permisos.ts';
 import type { Resultado } from '@/lib/servidor/acciones-core.ts';
 import type { listarUsuarios } from '@/lib/servidor/usuarios.ts';
+import { useCarga } from '@/app/_ui/Carga.tsx';
+import { coincide } from '@/lib/buscar.ts';
 
 type Datos = Awaited<ReturnType<typeof listarUsuarios>>;
 const campo = 'w-full rounded-lg border border-carbon-300 bg-white px-3 py-2 text-sm outline-none focus:border-marca-600 focus:ring-2 focus:ring-marca-600/20';
@@ -24,6 +26,7 @@ const secundario = 'rounded-lg border border-carbon-300 bg-white px-3 py-1.5 tex
 function useAccion() {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
+  useCarga(pendiente, 'Guardando…');
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const ejecutar = <T,>(fn: () => Promise<Resultado<T>>, exito: (d: T) => string | null = () => 'Listo.') =>
     iniciar(async () => {
@@ -95,7 +98,7 @@ function Cuentas({ yo, usuarios, estudiantes }: { yo: string; usuarios: Datos['u
       usuarios.filter(
         (x) =>
           (filtro === 'TODOS' || x.rol === filtro) &&
-          (busqueda.trim() === '' || `${x.nombre} ${x.email}`.toLowerCase().includes(busqueda.trim().toLowerCase())),
+          coincide(`${x.nombre} ${x.email}`, busqueda),
       ),
     [usuarios, filtro, busqueda],
   );
@@ -227,6 +230,24 @@ function Estudiantes({ usuarios, estudiantes, cursos }: { usuarios: Datos['usuar
   const { pendiente, mensaje, ejecutar } = useAccion();
   const cuentasLibres = usuarios.filter((u) => u.rol === 'ESTUDIANTE' && !u.estudiante);
   const nombreCuenta = new Map(usuarios.map((u) => [u.id, u.email]));
+  const [busqueda, setBusqueda] = useState('');
+  const [curso, setCurso] = useState<string>('TODOS');
+  const [sinAcudiente, setSinAcudiente] = useState(false);
+  const [sinCuenta, setSinCuenta] = useState(false);
+  const visibles = useMemo(
+    () =>
+      estudiantes.filter(
+        (e) =>
+          (curso === 'TODOS' || (curso === 'NINGUNO' ? !e.cursoId : e.cursoId === curso)) &&
+          (!sinAcudiente || !e.acudientes) &&
+          (!sinCuenta || !e.usuarioId) &&
+          coincide(`${e.nombre} ${e.codigo}`, busqueda),
+      ),
+    [estudiantes, curso, sinAcudiente, sinCuenta, busqueda],
+  );
+  const hayFiltros = busqueda.trim() !== '' || curso !== 'TODOS' || sinAcudiente || sinCuenta;
+  const chip = (activo: boolean) =>
+    `rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${activo ? 'bg-marca-600 text-white ring-marca-600' : 'bg-white text-carbon-700 ring-carbon-300 hover:bg-carbon-50'}`;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <form
@@ -251,9 +272,37 @@ function Estudiantes({ usuarios, estudiantes, cursos }: { usuarios: Datos['usuar
         <Aviso m={mensaje} />
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-carbon-200 bg-white shadow-sm lg:col-span-2">
+      <div className="h-fit overflow-hidden rounded-2xl border border-carbon-200 bg-white shadow-sm lg:col-span-2">
+        <div data-tour="usr-buscar-est" className="sticky top-0 z-10 space-y-2 border-b border-carbon-100 bg-white p-3">
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(ev) => setBusqueda(ev.target.value)}
+              placeholder="Buscar por nombre, apellido o código…"
+              aria-label="Buscar estudiante"
+              className={`${campo} min-w-48 flex-1`}
+            />
+            <select value={curso} onChange={(ev) => setCurso(ev.target.value)} aria-label="Filtrar por curso" className={`${campo} w-auto`}>
+              <option value="TODOS">Todos los cursos</option>
+              {cursos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              <option value="NINGUNO">Sin curso</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" aria-pressed={sinAcudiente} onClick={() => setSinAcudiente((v) => !v)} className={chip(sinAcudiente)}>Sin acudiente</button>
+            <button type="button" aria-pressed={sinCuenta} onClick={() => setSinCuenta((v) => !v)} className={chip(sinCuenta)}>Sin cuenta propia</button>
+            <span className="ml-auto text-xs text-carbon-600" aria-live="polite">
+              {hayFiltros ? `${visibles.length} de ${estudiantes.length}` : `${estudiantes.length} estudiantes`}
+            </span>
+            {hayFiltros ? (
+              <button type="button" onClick={() => { setBusqueda(''); setCurso('TODOS'); setSinAcudiente(false); setSinCuenta(false); }} className="text-xs font-semibold text-marca-700 hover:underline">Limpiar</button>
+            ) : null}
+          </div>
+        </div>
+        {visibles.length === 0 ? <p className="px-4 py-8 text-center text-sm text-carbon-600">Ningún estudiante coincide con la búsqueda.</p> : null}
         <ul className="divide-y divide-carbon-100">
-          {estudiantes.map((e) => (
+          {visibles.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-carbon-950">{e.nombre}</p>

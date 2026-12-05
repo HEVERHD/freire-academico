@@ -6,7 +6,7 @@ import { conUsuario, type Tx } from './db.ts';
  * solo directivos y docentes las crean (al registrar asistencia, notas, observaciones o comunicados).
  * Los enlaces son siempre rutas internas (la base rechaza enlaces externos).
  */
-export type TipoNotificacion = 'ASISTENCIA' | 'NOTA' | 'OBSERVACION' | 'COMUNICADO' | 'BOLETIN' | 'PAGO';
+export type TipoNotificacion = 'ASISTENCIA' | 'NOTA' | 'OBSERVACION' | 'COMUNICADO' | 'BOLETIN' | 'PAGO' | 'TAREA';
 
 export interface Aviso {
   tipo: TipoNotificacion;

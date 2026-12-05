@@ -22,31 +22,35 @@ enum Rol {
   ESTUDIANTE
 }
 
-/* ---------- Autenticación (Better Auth) ---------- */
+/**
+ * ---------- Autenticación (Better Auth) ----------
+ */
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
+  id               String    @id
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false)
+  image            String?
   /// Lo asigna un directivo (o la semilla). Nunca viene del formulario de registro.
-  rol           Rol       @default(ACUDIENTE)
-  activo        Boolean   @default(true)
+  rol              Rol       @default(ACUDIENTE)
+  activo           Boolean   @default(true)
   /// Cuenta creada con contraseña temporal: debe cambiarla al primer ingreso.
-  debeCambiarClave Boolean @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
+  debeCambiarClave Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  sessions         Session[]
+  accounts         Account[]
 
-  estudiante     Estudiante?
-  acudidos       AcudienteEstudiante[]
-  asignaciones   DocenteCurso[]
-  observaciones  Observacion[]
-  comunicados    Comunicado[]
-  lecturas       ComunicadoLectura[]
-  notificaciones Notificacion[]
+  estudiante      Estudiante?
+  acudidos        AcudienteEstudiante[]
+  asignaciones    DocenteCurso[]
+  observaciones   Observacion[]
+  comunicados     Comunicado[]
+  lecturas        ComunicadoLectura[]
+  notificaciones  Notificacion[]
+  tareasAsignadas Tarea[]               @relation("TareaAutor")
+  archivosTarea   ArchivoTarea[]
 
   @@map("user")
 }
@@ -99,7 +103,9 @@ model Verification {
   @@map("verification")
 }
 
-/* ---------- Colegio (todo configurable por el directivo) ---------- */
+/**
+ * ---------- Colegio (todo configurable por el directivo) ----------
+ */
 
 /// Una sola fila (id = 1). Lo que cambiaría si otro colegio usara una copia de la app.
 model Configuracion {
@@ -151,6 +157,7 @@ model Materia {
   activa       Boolean        @default(true)
   asignaciones DocenteCurso[]
   actividades  Actividad[]
+  tareas       Tarea[]
 
   @@map("materia")
 }
@@ -187,6 +194,7 @@ model Estudiante {
   observaciones Observacion[]
   asistencias   Asistencia[]
   cobros        Cobro[]
+  tareas        Tarea[]
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
 
@@ -221,7 +229,9 @@ model DocenteCurso {
   @@map("docente_curso")
 }
 
-/* ---------- Evaluación ---------- */
+/**
+ * ---------- Evaluación ----------
+ */
 
 /// Actividad evaluable (taller, examen, exposición…) con su peso dentro del periodo.
 model Actividad {
@@ -277,7 +287,9 @@ model Observacion {
   @@map("observacion")
 }
 
-/* ---------- Asistencia ---------- */
+/**
+ * ---------- Asistencia ----------
+ */
 
 enum EstadoAsistencia {
   PRESENTE
@@ -302,7 +314,9 @@ model Asistencia {
   @@map("asistencia")
 }
 
-/* ---------- Comunicados ---------- */
+/**
+ * ---------- Comunicados ----------
+ */
 
 enum AlcanceComunicado {
   COLEGIO
@@ -339,7 +353,9 @@ model ComunicadoLectura {
   @@map("comunicado_lectura")
 }
 
-/* ---------- Notificaciones (dentro de la app) ---------- */
+/**
+ * ---------- Notificaciones (dentro de la app) ----------
+ */
 
 enum TipoNotificacion {
   ASISTENCIA
@@ -348,6 +364,7 @@ enum TipoNotificacion {
   COMUNICADO
   BOLETIN
   PAGO
+  TAREA
 }
 
 model Notificacion {
@@ -366,7 +383,9 @@ model Notificacion {
   @@map("notificacion")
 }
 
-/* ---------- Pagos (mensualidades y matrícula) ---------- */
+/**
+ * ---------- Pagos (mensualidades y matrícula) ----------
+ */
 
 enum TipoRecargo {
   NINGUNO
@@ -376,27 +395,27 @@ enum TipoRecargo {
 
 /// Reglas de cobro del colegio (una fila, id = 1). Valores en pesos colombianos (enteros).
 model ConfigPagos {
-  id                     Int         @id @default(1)
+  id                  Int         @id @default(1)
   /// Día del mes hasta el cual se paga sin recargo (1–28)
-  diaLimite              Int         @default(5)
+  diaLimite           Int         @default(5)
   /// Meses que se cobra mensualidad (2 = febrero … 11 = noviembre)
-  mesInicio              Int         @default(2)
-  mesFin                 Int         @default(11)
-  mensualidad            Int
-  matricula              Int         @default(0)
+  mesInicio           Int         @default(2)
+  mesFin              Int         @default(11)
+  mensualidad         Int
+  matricula           Int         @default(0)
   /// Mes en que vence la matrícula (día límite de ese mes)
-  mesMatricula           Int         @default(1)
-  recargoTipo            TipoRecargo @default(NINGUNO)
+  mesMatricula        Int         @default(1)
+  recargoTipo         TipoRecargo @default(NINGUNO)
   /// Pesos si es FIJO; porcentaje (0–100) si es PORCENTAJE
-  recargoValor           Decimal     @default(0) @db.Decimal(12, 2)
+  recargoValor        Decimal     @default(0) @db.Decimal(12, 2)
   /// Descuento (%) para el segundo hermano en adelante (mismo acudiente)
-  descuentoHermanos      Decimal     @default(0) @db.Decimal(5, 2)
+  descuentoHermanos   Decimal     @default(0) @db.Decimal(5, 2)
   /// Descuento (%) por pronto pago si se paga hasta el día indicado
-  descuentoProntoPago    Decimal     @default(0) @db.Decimal(5, 2)
-  diaProntoPago          Int         @default(0)
+  descuentoProntoPago Decimal     @default(0) @db.Decimal(5, 2)
+  diaProntoPago       Int         @default(0)
   /// Días antes del límite para enviar recordatorio
-  diasRecordatorio       Int         @default(3)
-  updatedAt              DateTime    @updatedAt
+  diasRecordatorio    Int         @default(3)
+  updatedAt           DateTime    @updatedAt
 
   @@map("config_pagos")
 }
@@ -464,4 +483,67 @@ model Pago {
 
   @@index([cobroId])
   @@map("pago")
+}
+
+/**
+ * ---------- Tareas de recuperación (estudiante que faltó) ----------
+ */
+
+enum EstadoTarea {
+  ASIGNADA
+  ENTREGADA
+  APROBADA
+  DEVUELTA
+}
+
+/// Tarea que el docente deja a un estudiante (normalmente por una inasistencia).
+/// La familia entrega fotos o PDF como evidencia; el docente o la dirección la aprueban o la devuelven.
+model Tarea {
+  id                 String         @id @default(uuid()) @db.Uuid
+  estudianteId       String         @db.Uuid
+  estudiante         Estudiante     @relation(fields: [estudianteId], references: [id], onDelete: Cascade)
+  materiaId          String?        @db.Uuid
+  materia            Materia?       @relation(fields: [materiaId], references: [id], onDelete: SetNull)
+  /// Día de la inasistencia que origina la tarea (opcional)
+  fechaFalta         DateTime?      @db.Date
+  titulo             String
+  instrucciones      String
+  fechaLimite        DateTime       @db.Date
+  autorId            String
+  autor              User           @relation("TareaAutor", fields: [autorId], references: [id], onDelete: Cascade)
+  estado             EstadoTarea    @default(ASIGNADA)
+  /// Cada devolución abre un nuevo intento; los archivos quedan agrupados por intento
+  intento            Int            @default(1)
+  comentarioEntrega  String?
+  entregadaPor       String?
+  entregadaEn        DateTime?
+  comentarioRevision String?
+  revisadaPor        String?
+  revisadaEn         DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  archivos           ArchivoTarea[]
+
+  @@index([estudianteId, estado])
+  @@index([autorId, estado])
+  @@map("tarea")
+}
+
+/// Evidencia subida por la familia. El contenido vive en el almacenamiento privado (clave), nunca en la base.
+model ArchivoTarea {
+  id        String   @id @default(uuid()) @db.Uuid
+  tareaId   String   @db.Uuid
+  tarea     Tarea    @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  intento   Int
+  /// Nombre mostrado (saneado); la clave de almacenamiento la genera el servidor
+  nombre    String
+  tipo      String
+  tamano    Int
+  clave     String   @unique
+  subidoPor String
+  autor     User     @relation(fields: [subidoPor], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([tareaId])
+  @@map("archivo_tarea")
 }
