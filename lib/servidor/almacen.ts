@@ -101,5 +101,6 @@ export function almacen(): Almacen {
     // En producción no se guardan datos de menores en el disco del contenedor por accidente.
     throw new Error('Configura ALMACEN=gcs y ALMACEN_BUCKET en producción');
   }
-  return (actual = almacenLocal(path.resolve(process.env.ALMACEN_DIR ?? '.almacen')));
+  // turbopackIgnore: ruta solo de ejecución; sin la marca, el build rastrea e incluye todo el proyecto.
+  return (actual = almacenLocal(path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.ALMACEN_DIR ?? '.almacen')));
 }
